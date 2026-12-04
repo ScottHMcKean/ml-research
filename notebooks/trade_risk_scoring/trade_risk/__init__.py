@@ -5,8 +5,8 @@ A cross-cloud reference build:
 * An app on one workspace generates a synthetic **manifest** of import
   declarations as an XML payload.
 * A gradient-boosted **tree model** on a second workspace scores each
-  declaration. The model joins **aggregated historical features** from a
-  Lakebase (OLTP Postgres) instance, then returns a fraud-risk probability.
+  declaration. Model Serving joins **aggregated historical features** from a
+  Lakebase-backed online feature store, then returns a fraud-risk probability.
 
 The dataset is the public, synthetic *Customs Import Declaration Dataset*
 (MIT license). It is anonymized and contains no real entities. Each row is one

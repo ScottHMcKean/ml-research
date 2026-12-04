@@ -11,7 +11,7 @@
 
 # COMMAND ----------
 
-# MAGIC %pip install --quiet databricks-feature-engineering xgboost>=2.0
+# MAGIC %pip install --quiet databricks-feature-engineering "xgboost>=2.0"
 # MAGIC %restart_python
 
 # COMMAND ----------
@@ -39,16 +39,28 @@ fe = FeatureEngineeringClient()
 
 # MAGIC %md
 # MAGIC ## Spine + feature lookups
-# MAGIC The spine carries the entity keys, the raw request inputs, the split, and the
-# MAGIC label. FeatureLookups join the aggregates; the FeatureFunction derives
-# MAGIC price_per_kg from the raw inputs.
+# MAGIC The spine carries the entity keys, the raw request inputs and the label.
+# MAGIC FeatureLookups join the aggregates; the FeatureFunction derives price_per_kg.
+# MAGIC
+# MAGIC **No leakage:** the aggregates come from the *train* split only, so the model
+# MAGIC is fit on the *valid* split (labels the aggregates never saw), early-stopped on
+# MAGIC a hashed 20% of valid, and scored on *test*. Valid also contains entities that
+# MAGIC are missing from the aggregates, so the model learns the new-entity case.
 
 # COMMAND ----------
 
-spine = spark.table(SRC).select(
-    "importer_id", "declarant_id", "hs6_code", "country_of_origin",
-    "tax_rate", "net_mass", "item_price", "split", LABEL,
+from pyspark.sql import functions as F
+
+KEYS = ["importer_id", "declarant_id", "hs6_code", "country_of_origin"]
+base = spark.table(SRC).withColumn(
+    "_bucket", F.abs(F.xxhash64("declaration_id")) % 5
 )
+SPINES = {
+    "fit": base.where("split = 'valid' AND _bucket <> 0"),
+    "early_stop": base.where("split = 'valid' AND _bucket = 0"),
+    "test": base.where("split = 'test'"),
+}
+SPINE_COLS = KEYS + ["tax_rate", "net_mass", "item_price", LABEL]
 
 feature_lookups = [
     FeatureLookup(table_name=f"{CATALOG}.{SCHEMA}.importer_features", lookup_key="importer_id",
@@ -67,34 +79,27 @@ feature_lookups = [
     ),
 ]
 
-training_set = fe.create_training_set(
-    df=spine,
-    feature_lookups=feature_lookups,
-    label=LABEL,
-    # Drop identifiers + the split marker; every remaining column is a numeric
-    # model feature (raw inputs + looked-up aggregates + price_per_kg).
-    exclude_columns=["importer_id", "declarant_id", "hs6_code", "country_of_origin", "split"],
-)
+def make_training_set(spine):
+    # Each split gets its own training set, so no row is re-aligned by position
+    # after Spark's joins.
+    return fe.create_training_set(
+        df=spine.select(*SPINE_COLS),
+        feature_lookups=feature_lookups,
+        label=LABEL,
+        # Keys are lookup-only; every remaining column is a numeric model feature
+        # (raw inputs + looked-up aggregates + price_per_kg).
+        exclude_columns=KEYS,
+    )
 
-full = training_set.load_df()
 
-# COMMAND ----------
-
-# MAGIC %md
-# MAGIC ## Split and train
-# MAGIC Re-join the split marker from the spine for an honest train/valid/test cut.
-
-# COMMAND ----------
-
-pdf = full.toPandas()
-split_col = spine.select("split").toPandas()["split"]
-pdf["split"] = split_col.values
-
-train = pdf[pdf.split == "train"].drop(columns=["split"])
-valid = pdf[pdf.split == "valid"].drop(columns=["split"])
-test = pdf[pdf.split == "test"].drop(columns=["split"])
-feature_cols = [c for c in train.columns if c != LABEL]
-print({k: len(v) for k, v in {"train": train, "valid": valid, "test": test}.items()})
+training_sets = {name: make_training_set(s) for name, s in SPINES.items()}
+frames = {name: ts.load_df().toPandas() for name, ts in training_sets.items()}
+feature_cols = sorted(c for c in frames["fit"].columns if c != LABEL)
+for df in frames.values():
+    df[feature_cols] = df[feature_cols].astype("float64")  # same cast as serving
+train, valid, test = frames["fit"], frames["early_stop"], frames["test"]
+training_set = training_sets["fit"]  # carries the lookup metadata for fe.log_model
+print({k: len(v) for k, v in frames.items()})
 print("features:", feature_cols)
 
 # COMMAND ----------
@@ -113,9 +118,7 @@ class TradeRiskModel(mlflow.pyfunc.PythonModel):
         return self.booster.predict_proba(X)[:, 1]
 
 
-# Train on the same float-cast frame the wrapper builds at serving time.
-for _df in (train, valid, test):
-    _df[feature_cols] = _df[feature_cols].astype("float64")
+# COMMAND ----------
 
 pos = (train[LABEL] == 1).sum()
 neg = (train[LABEL] == 0).sum()
@@ -123,6 +126,7 @@ params = dict(
     n_estimators=400, max_depth=6, learning_rate=0.05,
     subsample=0.8, colsample_bytree=0.8,
     scale_pos_weight=neg / max(pos, 1), eval_metric="aucpr", n_jobs=-1,
+    early_stopping_rounds=50,
 )
 
 mlflow.set_experiment(f"/Shared/{SCHEMA}_xgboost")
@@ -133,6 +137,7 @@ with mlflow.start_run(run_name="trade_risk_xgboost"):
 
     test_prob = model.predict_proba(test[feature_cols])[:, 1]
     metrics = {
+        "best_iteration": model.best_iteration,
         "test_auc": roc_auc_score(test[LABEL], test_prob),
         "test_auprc": average_precision_score(test[LABEL], test_prob),
     }

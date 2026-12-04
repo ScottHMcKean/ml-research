@@ -5,9 +5,9 @@ Customs Import Declaration Dataset, so some entity ids / HS6 codes / countries
 match the Lakebase history and exercise the model's feature lookup. The rest are
 random, which exercises the "unseen entity -> neutral prior" path.
 
-This app has no copy of src/trade_risk, so the tiny XML builder is inlined here
-to keep the deployment self-contained. It emits the same element names the
-scoring model expects.
+The app deploys on its own (source_code_path: ./app), so it cannot import the
+notebooks' trade_risk package. This module is the app-side copy of the request
+shape; the load tester imports it too. Keep it in step with trade_risk/schema.py.
 """
 
 from __future__ import annotations
@@ -79,3 +79,22 @@ def generate_manifest(count: int) -> tuple[str, list[dict]]:
         for field in FIELDS:
             ET.SubElement(decl, field).text = str(d.get(field, ""))
     return ET.tostring(root, encoding="unicode"), declarations
+
+
+# Entity keys the endpoint joins online features on, plus the raw inputs the model
+# and the price_per_kg UDF need. Everything else in a declaration stays client-side.
+REQUEST_KEYS = ["importer_id", "declarant_id", "hs6_code", "country_of_origin"]
+REQUEST_INPUTS = ["tax_rate", "net_mass", "item_price"]
+
+
+def parse_manifest(xml_payload: str) -> list[dict]:
+    """Parse a manifest (as the receiver would) into serving records."""
+    root = ET.fromstring(xml_payload)
+    records = []
+    for decl in root.findall("declaration"):
+        rec = {k: (decl.findtext(k) or None) for k in REQUEST_KEYS}
+        for k in REQUEST_INPUTS:
+            v = decl.findtext(k)
+            rec[k] = float(v) if v not in (None, "") else None
+        records.append(rec)
+    return records

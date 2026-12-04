@@ -3,7 +3,7 @@
 # MAGIC %md
 # MAGIC # Trade Risk Scoring — Data Preparation
 # MAGIC Downloads the public, synthetic **Customs Import Declaration Dataset**
-# MAGIC (MIT license) and lands it in Unity Catalog as `trade_risk.ml.declarations`.
+# MAGIC (MIT license) and lands it in Unity Catalog as `<catalog>.trade_risk.declarations`.
 # MAGIC
 # MAGIC Each row is one import declaration line — the same shape as a manifest line
 # MAGIC item. The dataset is anonymized and synthetic (CTGAN); it contains no real
@@ -16,6 +16,8 @@
 # COMMAND ----------
 
 import pandas as pd
+
+from trade_risk.schema import RAW_COLUMNS
 
 CATALOG = "shm_skunkworks_azure_can"
 SCHEMA = "trade_risk"
@@ -52,11 +54,12 @@ spark.sql(f"CREATE SCHEMA IF NOT EXISTS {CATALOG}.{SCHEMA}")
 
 
 def _normalize(df: pd.DataFrame, split: str) -> pd.DataFrame:
-    df = df.rename(
-        columns=lambda c: c.strip().lower().replace(" ", "_").replace("critical", "critical")
-    )
+    df = df.rename(columns=lambda c: c.strip().lower().replace(" ", "_"))
     # The upstream file spells it "Crifical fraud"; normalize to critical_fraud.
-    df = df.rename(columns={"crifical_fraud": "critical_fraud", "hs6_code": "hs6_code"})
+    df = df.rename(columns={"crifical_fraud": "critical_fraud"})
+    missing = set(RAW_COLUMNS) - set(df.columns)
+    if missing:
+        raise ValueError(f"upstream CSV is missing expected columns: {sorted(missing)}")
     df["split"] = split
     return df
 

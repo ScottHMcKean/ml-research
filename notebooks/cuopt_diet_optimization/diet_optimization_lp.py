@@ -181,7 +181,9 @@ _override = PRICE_MULTIPLIERS_OVERRIDE.strip()
 if _override and _override != "{}":
     multipliers = json.loads(_override)
 else:
-    multipliers = PRICE_SCENARIOS.get(SCENARIO_NAME, {})
+    if SCENARIO_NAME not in PRICE_SCENARIOS:
+        raise ValueError(f"unknown scenario_name {SCENARIO_NAME!r}; choose from {sorted(PRICE_SCENARIOS)}")
+    multipliers = PRICE_SCENARIOS[SCENARIO_NAME]
 
 base_costs = dict(food_costs)
 if "__all__" in multipliers:

@@ -35,10 +35,13 @@ import httpx
 from databricks.sdk import WorkspaceClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
-from manifest import FIELDS, generate_manifest  # noqa: E402
-
-REQUEST_KEYS = ["importer_id", "declarant_id", "hs6_code", "country_of_origin"]
-REQUEST_INPUTS = ["tax_rate", "net_mass", "item_price"]
+from manifest import (  # noqa: E402
+    FIELDS,
+    REQUEST_INPUTS,
+    REQUEST_KEYS,
+    generate_manifest,
+    parse_manifest,
+)
 
 
 KEY_POOL: list[dict] = []  # real declarations from UC; filled by load_key_pool()
@@ -77,16 +80,7 @@ def manifest_records(n: int, unseen_frac: float = 0.0) -> list[dict]:
             if random.random() >= unseen_frac:
                 d.update({k: str(v) for k, v in random.choice(KEY_POOL).items()})
         xml_payload = _to_xml(decls)
-    root = ET.fromstring(xml_payload)
-    out = []
-    for decl in root.findall("declaration"):
-        d = {f: (decl.findtext(f) or None) for f in FIELDS}
-        rec = {k: d.get(k) for k in REQUEST_KEYS}
-        for k in REQUEST_INPUTS:
-            v = d.get(k)
-            rec[k] = float(v) if v not in (None, "") else None
-        out.append(rec)
-    return out
+    return parse_manifest(xml_payload)
 
 
 def _to_xml(decls: list[dict]) -> str:

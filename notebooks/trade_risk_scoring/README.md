@@ -54,29 +54,33 @@ aggregates and computes `price_per_kg` server-side.
 | `05_batch_inference.py` | Bulk-score a 30,000-declaration run | Azure |
 | `app/` | Synthetic manifest generator (FastAPI) | AWS |
 
-Shared column + XML + request-shape definitions live in `src/trade_risk/schema.py`.
-The app inlines its own small XML builder to stay self-contained.
+Shared column, XML and request-shape definitions live in `trade_risk/schema.py`
+(next to the notebooks). The app deploys on its own, so `app/manifest.py` holds
+the app-side copy of the request shape, and `loadtest/` imports it.
+
+**Training without leakage:** the per-entity aggregates are built from the *train*
+split only. The model is fit on the *valid* split, early-stopped on a hashed 20% of
+it, and scored on *test*, so no row ever sees its own label in its features.
 
 ## Run order
 
-Authenticate both workspaces first (see `databricks.yml` targets):
+This folder is its own bundle (`databricks.yml`), so each target deploys only its
+own resources.
 
 ```bash
+cd notebooks/trade_risk_scoring
 databricks auth login --host https://adb-7405606502924682.2.azuredatabricks.net --profile azure_trade
-databricks auth login --host https://fevm-shm-skunkworks-aws.cloud.databricks.com --profile skunkworks_aws
+databricks bundle deploy -t azure_trade
+databricks bundle run trade_risk_pipeline -t azure_trade
 ```
 
-1. **Azure pipeline** (creates feature tables, online store, model, endpoint):
-   `databricks bundle deploy -t azure_trade --select trade_risk_pipeline --profile azure_trade`
-   then `databricks bundle run trade_risk_pipeline -t azure_trade --profile azure_trade`.
-   `02_online_store.py` provisions a managed Lakebase instance behind the online
-   store — this supersedes the standalone `trade` Lakebase project, which the
-   build no longer uses.
-2. **AWS app**:
-   `databricks bundle deploy -t skunkworks_aws --select trade_risk_app --profile skunkworks_aws`,
-   then create the `azure_token` secret and bind it (see
-   `resources/trade_risk_scoring_app.yml`).
-3. Open the app, generate a manifest, see scores. Run `05_batch_inference.py` for
+1. **Azure pipeline**: data, feature tables (created, then merged on re-runs),
+   online store, training, the serving endpoint, then a 30,000-declaration batch.
+2. **Load test from a laptop**: see `loadtest/README.md`. This replaces the AWS app
+   when cross-cloud networking is blocked.
+3. **Optional AWS app**: create the `trade_risk/azure_token` secret on the AWS
+   workspace, then `databricks bundle deploy -t skunkworks_aws`.
+4. Open the app, generate a manifest, see scores. Run `05_batch_inference.py` for
    the 30,000-declaration bulk path.
 
 ## Notes on the public → demo mapping

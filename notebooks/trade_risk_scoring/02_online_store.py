@@ -70,10 +70,15 @@ while True:
 
 for source in FEATURE_TABLES:
     online_name = f"{source}_online"
-    fe.publish_table(
-        online_store=store,
-        source_table_name=source,
-        online_table_name=online_name,
-        publish_mode="TRIGGERED",
-    )
-    print(f"published {source} -> {online_name}")
+    try:
+        fe.publish_table(
+            online_store=store,
+            source_table_name=source,
+            online_table_name=online_name,
+            publish_mode="TRIGGERED",
+        )
+        print(f"published {source} -> {online_name}")
+    except Exception as e:  # re-runs: the online table already exists
+        if "already exists" not in str(e).lower():
+            raise
+        print(f"{online_name} already published; skipping")

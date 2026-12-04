@@ -13,42 +13,25 @@
 
 # COMMAND ----------
 
-# MAGIC %pip install "psycopg[binary]>=3.1"
-# MAGIC %restart_python
-
-# COMMAND ----------
-
-import os
-import sys
 import time
 
-
-def _add_src_to_path() -> str:
-    candidates = []
-    try:
-        nb = dbutils.notebook.entry_point.getDbutils().notebook().getContext().notebookPath().get()  # noqa: F821
-        candidates.append(os.path.abspath(os.path.join("/Workspace" + nb, "../../../src")))
-    except Exception:
-        pass
-    candidates += ["/Workspace/Repos/ml-research/src", os.path.abspath(os.path.join(os.getcwd(), "../../src"))]
-    for c in candidates:
-        if os.path.isdir(os.path.join(c, "trade_risk")):
-            sys.path.append(c)
-            return c
-    raise RuntimeError(f"trade_risk package not found in: {candidates}")
-
-
-_add_src_to_path()
-
+import pandas as pd
 from databricks.sdk import WorkspaceClient
 
-from trade_risk.schema import RAW_COLUMNS, declarations_to_xml
+# trade_risk/ sits next to this notebook, so it imports directly.
+from trade_risk.schema import (
+    RAW_COLUMNS,
+    declaration_to_record,
+    declarations_to_xml,
+    xml_to_declarations,
+)
 
 CATALOG = "shm_skunkworks_azure_can"
 SCHEMA = "trade_risk"
 ENDPOINT_NAME = "trade_risk_scorer"
 RUN_SIZE = 30_000
 CHUNK = 500  # declarations per manifest call
+FLAG_THRESHOLD = 0.5
 
 w = WorkspaceClient()
 
@@ -76,26 +59,33 @@ print(f"run size: {len(declarations):,}")
 
 # COMMAND ----------
 
-results = []
+# Each chunk travels as an XML manifest; the receiver parses it and sends only
+# keys + raw inputs. The endpoint joins online features and returns P(fraud).
+scores = []
 start = time.time()
 for i in range(0, len(declarations), CHUNK):
-    manifest = declarations_to_xml(declarations[i : i + CHUNK], manifest_id=f"BATCH{i}")
-    resp = w.serving_endpoints.query(name=ENDPOINT_NAME, dataframe_records=[{"xml": manifest}])
-    results.extend(resp.predictions)
+    chunk = declarations[i : i + CHUNK]
+    manifest = declarations_to_xml(chunk, manifest_id=f"BATCH{i}")
+    parsed = xml_to_declarations(manifest)
+    records = [declaration_to_record(d) for d in parsed]
+    resp = w.serving_endpoints.query(name=ENDPOINT_NAME, dataframe_records=records)
+    scores.extend(
+        {"declaration_id": d["declaration_id"], "p_fraud": float(p)}
+        for d, p in zip(parsed, resp.predictions)
+    )
 elapsed = time.time() - start
-print(f"scored {len(results):,} declarations in {elapsed:.1f}s "
-      f"({len(results) / elapsed:,.0f} declarations/s)")
+print(f"scored {len(scores):,} declarations in {elapsed:.1f}s "
+      f"({len(scores) / elapsed:,.0f} declarations/s)")
 
 # COMMAND ----------
 
-import pandas as pd
+scored = pd.DataFrame(scores)
+scored["flagged"] = (scored["p_fraud"] >= FLAG_THRESHOLD).astype(int)
+n_flag = int(scored["flagged"].sum())
+print(f"flagged {n_flag:,} of {len(scored):,} ({100 * n_flag / len(scored):.1f}%) "
+      f"at P(fraud) >= {FLAG_THRESHOLD}")
 
-scored = pd.DataFrame(results)
-flagged = scored[scored["flagged"] == 1]
-print(f"flagged {len(flagged):,} of {len(scored):,} "
-      f"({100 * len(flagged) / len(scored):.1f}%) for inspection")
-
-spark.createDataFrame(scored).write.mode("overwrite").saveAsTable(
+spark.createDataFrame(scored).write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(
     f"{CATALOG}.{SCHEMA}.batch_scores"
 )
 
@@ -109,5 +99,5 @@ spark.createDataFrame(scored).write.mode("overwrite").saveAsTable(
 # MAGIC
 # MAGIC ```python
 # MAGIC # joined = declarations.join(importer, ...).join(hs6, ...)  # as in 03_train
-# MAGIC # preds = booster.predict(xgb.DMatrix(joined[MODEL_FEATURES]))
+# MAGIC # or: fe.score_batch(model_uri=f"models:/{MODEL}@champion", df=spine)
 # MAGIC ```

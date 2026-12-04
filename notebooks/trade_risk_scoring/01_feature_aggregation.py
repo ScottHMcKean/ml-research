@@ -13,9 +13,10 @@
 # MAGIC | `hs6_features` | `hs6_code` | decl_count, fraud_rate, avg_item_price |
 # MAGIC | `country_features` | `country_of_origin` | fraud_rate |
 # MAGIC
-# MAGIC Aggregates use the **train split only** (no leakage). `03_train_xgboost`
-# MAGIC joins them with `FeatureLookup`; the serving endpoint then joins the same
-# MAGIC features automatically from the online store.
+# MAGIC Aggregates use the **train split only**. `03_train_xgboost` fits on the
+# MAGIC **valid** split, whose labels never touched these aggregates, so no row sees
+# MAGIC its own label in its features. The serving endpoint joins the same features
+# MAGIC from the online store.
 
 # COMMAND ----------
 
@@ -67,29 +68,28 @@ country = train.groupBy("country_of_origin").agg(
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ## Create the feature tables
-# MAGIC `fe.create_table` errors if the table exists, so drop first. Only safe
-# MAGIC before the tables are published to the online store.
+# MAGIC ## Create or merge the feature tables
+# MAGIC First run creates them; later runs **merge** in place, so the online-store
+# MAGIC tables published from them (02_online_store) keep syncing. Never drop a
+# MAGIC published source table.
 
 # COMMAND ----------
 
-for t in (FT_IMPORTER, FT_DECLARANT, FT_HS6, FT_COUNTRY):
-    spark.sql(f"DROP TABLE IF EXISTS {t}")
-
-fe.create_table(name=FT_IMPORTER, primary_keys=["importer_id"], df=importer,
-                description="Per-importer historical declaration counts and fraud rate.")
-fe.create_table(name=FT_DECLARANT, primary_keys=["declarant_id"], df=declarant,
-                description="Per-declarant historical declaration counts and fraud rate.")
-fe.create_table(name=FT_HS6, primary_keys=["hs6_code"], df=hs6,
-                description="Per-HS6 historical counts, fraud rate, and average item price.")
-fe.create_table(name=FT_COUNTRY, primary_keys=["country_of_origin"], df=country,
-                description="Per-origin-country historical fraud rate.")
-
-# Publishing to the online store with TRIGGERED mode (02_online_store) needs
-# Change Data Feed on the source tables.
-for t in (FT_IMPORTER, FT_DECLARANT, FT_HS6, FT_COUNTRY):
-    spark.sql(f"ALTER TABLE {t} SET TBLPROPERTIES (delta.enableChangeDataFeed = true)")
-print("feature tables created (CDF enabled)")
+TABLES = [
+    (FT_IMPORTER, "importer_id", importer, "Per-importer historical declaration counts and fraud rate."),
+    (FT_DECLARANT, "declarant_id", declarant, "Per-declarant historical declaration counts and fraud rate."),
+    (FT_HS6, "hs6_code", hs6, "Per-HS6 historical counts, fraud rate, and average item price."),
+    (FT_COUNTRY, "country_of_origin", country, "Per-origin-country historical fraud rate."),
+]
+for name, key, df, desc in TABLES:
+    if spark.catalog.tableExists(name):
+        fe.write_table(name=name, df=df, mode="merge")
+        print(f"merged {name}")
+    else:
+        fe.create_table(name=name, primary_keys=[key], df=df, description=desc)
+        # TRIGGERED publishing to the online store needs Change Data Feed.
+        spark.sql(f"ALTER TABLE {name} SET TBLPROPERTIES (delta.enableChangeDataFeed = true)")
+        print(f"created {name} (CDF on)")
 
 # COMMAND ----------
 

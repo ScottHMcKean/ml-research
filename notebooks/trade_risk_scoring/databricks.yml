@@ -1,0 +1,68 @@
+# Trade Risk Scoring bundle, separate from the repo-root bundle so each target
+# deploys only its own resources: Azure gets the pipeline, AWS gets the app.
+#
+#   cd notebooks/trade_risk_scoring
+#   databricks auth login --host https://adb-7405606502924682.2.azuredatabricks.net --profile azure_trade
+#   databricks bundle deploy -t azure_trade
+#   databricks bundle run trade_risk_pipeline -t azure_trade
+#
+# Optional cross-cloud app (AWS). It needs a bearer token for the Azure workspace
+# with CAN_QUERY on `trade_risk_scorer`, stored as secret trade_risk/azure_token
+# on the AWS workspace and bound below as the `azure_token` app resource
+# (app.yaml reads it via valueFrom). Create the secret before deploying:
+#   databricks secrets create-scope trade_risk --profile skunkworks_aws
+#   databricks secrets put-secret trade_risk azure_token --profile skunkworks_aws
+#   databricks bundle deploy -t skunkworks_aws
+# The laptop load tester (loadtest/) replaces this app when cross-cloud
+# networking is blocked.
+bundle:
+  name: trade-risk-scoring
+
+targets:
+  azure_trade:
+    default: true
+    mode: development
+    workspace:
+      host: https://adb-7405606502924682.2.azuredatabricks.net
+      profile: azure_trade
+    resources:
+      jobs:
+        trade_risk_pipeline:
+          name: "[${bundle.target}] Trade Risk: data, train and deploy"
+          # Serverless compute; each notebook installs its own extra libs.
+          tasks:
+            - task_key: data_prep
+              notebook_task: { notebook_path: ./00_data_prep.py }
+            - task_key: feature_aggregation
+              depends_on: [{ task_key: data_prep }]
+              notebook_task: { notebook_path: ./01_feature_aggregation.py }
+            - task_key: online_store
+              depends_on: [{ task_key: feature_aggregation }]
+              notebook_task: { notebook_path: ./02_online_store.py }
+            - task_key: train
+              depends_on: [{ task_key: feature_aggregation }]
+              notebook_task: { notebook_path: ./03_train_xgboost.py }
+            - task_key: deploy_serving
+              depends_on: [{ task_key: train }, { task_key: online_store }]
+              notebook_task: { notebook_path: ./04_model_serving.py }
+            - task_key: batch_inference
+              depends_on: [{ task_key: deploy_serving }]
+              notebook_task: { notebook_path: ./05_batch_inference.py }
+
+  skunkworks_aws:
+    mode: development
+    workspace:
+      host: https://fevm-shm-skunkworks-aws.cloud.databricks.com
+      profile: skunkworks_aws
+    resources:
+      apps:
+        trade_risk_app:
+          name: "trade-risk-manifest"
+          description: "Generates synthetic shipment manifests and scores them on the Azure endpoint."
+          source_code_path: ./app
+          resources:
+            - name: azure_token
+              secret:
+                scope: trade_risk
+                key: azure_token
+                permission: READ

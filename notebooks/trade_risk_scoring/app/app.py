@@ -12,6 +12,7 @@ Env (app.yaml):
   AZURE_ENDPOINT    serving endpoint name (default: trade_risk_scorer)
   AZURE_TOKEN       bearer token for the Azure workspace (app secret)
   REQUEST_TIMEOUT_S HTTP timeout
+  FLAG_THRESHOLD    P(fraud) at or above which a declaration is flagged (default 0.5)
 """
 
 from __future__ import annotations
@@ -22,36 +23,20 @@ import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 
-from manifest import generate_manifest
+from manifest import generate_manifest, parse_manifest
 
 AZURE_HOST = os.environ["AZURE_HOST"].rstrip("/")
 AZURE_ENDPOINT = os.environ.get("AZURE_ENDPOINT", "trade_risk_scorer")
 AZURE_TOKEN = os.environ.get("AZURE_TOKEN", "")
 TIMEOUT_S = float(os.environ.get("REQUEST_TIMEOUT_S", "300"))
+FLAG_THRESHOLD = float(os.environ.get("FLAG_THRESHOLD", "0.5"))
 
 INVOCATIONS_URL = f"{AZURE_HOST}/serving-endpoints/{AZURE_ENDPOINT}/invocations"
-
-# The endpoint joins online features by these keys and derives price_per_kg from
-# the raw inputs, so the app sends only keys + raw inputs.
-REQUEST_KEYS = ["importer_id", "declarant_id", "hs6_code", "country_of_origin"]
-REQUEST_INPUTS = ["tax_rate", "net_mass", "item_price"]
 
 app = FastAPI(title="Trade Risk — Manifest Generator")
 
 
-def _to_records(declarations: list[dict]) -> list[dict]:
-    """Project full declarations to serving records (keys + numeric raw inputs)."""
-    records = []
-    for d in declarations:
-        rec = {k: d.get(k) for k in REQUEST_KEYS}
-        for k in REQUEST_INPUTS:
-            v = d.get(k)
-            rec[k] = float(v) if v not in (None, "") else None
-        records.append(rec)
-    return records
-
-
-def _score(records: list[dict]) -> list[dict]:
+def _score(records: list[dict]) -> list[float]:
     if not AZURE_TOKEN:
         raise HTTPException(500, "AZURE_TOKEN is not set — cannot call the Azure endpoint.")
     resp = httpx.post(
@@ -69,14 +54,15 @@ def _score(records: list[dict]) -> list[dict]:
 def create_and_score(count: int = 10):
     """Generate an XML manifest of `count` declarations, parse it to records, score."""
     count = max(1, min(count, 30_000))
-    xml_payload, declarations = generate_manifest(count)
-    records = _to_records(declarations)
-    scores = _score(records)
-    flagged = sum(1 for s in scores if (s.get("flagged") or s.get("fraud") or 0))
+    xml_payload, _ = generate_manifest(count)
+    records = parse_manifest(xml_payload)  # same path the receiver runs
+    scores = _score(records)  # one P(fraud) per declaration
+    flagged = sum(1 for s in scores if s >= FLAG_THRESHOLD)
     return {
         "manifest_count": count,
         "scored": len(scores),
         "flagged": flagged,
+        "flag_threshold": FLAG_THRESHOLD,
         "predictions": scores[:100],  # cap the response body
     }
 
