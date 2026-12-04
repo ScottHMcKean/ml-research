@@ -19,3 +19,5 @@ targets:
     mode: development
     workspace:
       profile: fe-vm-shm-skunkworks
+
+  # Trade Risk Scoring has its own bundle: notebooks/trade_risk_scoring/databricks.yml
