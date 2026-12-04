@@ -186,3 +186,5 @@ cython_debug/
 # Databricks bundle local state / resource tracking
 .databricks/
 .databricks-resources.json
+loadtest_results.csv
+.isaac/

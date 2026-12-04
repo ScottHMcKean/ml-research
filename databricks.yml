@@ -19,3 +19,23 @@ targets:
     mode: development
     workspace:
       profile: fe-vm-shm-skunkworks
+
+  # Trade Risk Scoring — Azure workspace (catalog, Lakebase, model, endpoint).
+  #   databricks bundle deploy -t azure_trade --resource trade_risk_pipeline
+  # Authenticate first: databricks auth login \
+  #   --host https://adb-7405606502924682.2.azuredatabricks.net --profile azure_trade
+  azure_trade:
+    mode: development
+    workspace:
+      host: https://adb-7405606502924682.2.azuredatabricks.net
+      profile: azure_trade
+
+  # Trade Risk Scoring — AWS workspace (manifest-generator app).
+  #   databricks bundle deploy -t skunkworks_aws --resource trade_risk_app
+  # Authenticate first: databricks auth login \
+  #   --host https://fevm-shm-skunkworks-aws.cloud.databricks.com --profile skunkworks_aws
+  skunkworks_aws:
+    mode: development
+    workspace:
+      host: https://fevm-shm-skunkworks-aws.cloud.databricks.com
+      profile: skunkworks_aws

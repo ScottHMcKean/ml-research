@@ -185,12 +185,12 @@ CITIES = {  # region -> list of (city, state, lat, lon)
     "Canada":    [("Toronto","ON",43.65,-79.38),("Vancouver","BC",49.28,-123.12),("Calgary","AB",51.04,-114.07),("Montreal","QC",45.50,-73.57),("Ottawa","ON",45.42,-75.69)],
 }
 CHAINS = {
-    "grocery":["Kroger","Safeway","Publix","Albertsons","Hy-Vee","Loblaws"],
-    "convenience":["7-Eleven","Circle K","QuikTrip","Wawa","Sheetz","Open Door"],
-    "liquor":["Total Wine","BevMo","Spec's","ABC Fine Wine","LCBO","Liquor Depot"],
-    "club":["Costco","Sam's Club","BJ's"],
-    "big_box":["Walmart","Target","Meijer"],
-    "bar_resto":["Buffalo Wild Wings","Applebee's","Local Tavern","Hotel Bar","Sports Grill"],
+    "grocery":["FreshFields Market","Harvest Basket","GreenCart","Valley Grocers","Maple Pantry","Northside Foods"],
+    "convenience":["QuickStop","Corner Mart","DayNight Express","FuelUp","Handy Pantry","Open Door"],
+    "liquor":["Cellar Select","Barrel & Vine","Spirit House","Grapevine Wines","Provincial Liquor","Liquor Depot"],
+    "club":["BulkWorks Club","Member Warehouse","ValueClub"],
+    "big_box":["MegaMart","SuperCentre","HomeGoods Plus"],
+    "bar_resto":["Wing Stop Grill","Main Street Bistro","Local Tavern","Hotel Bar","Sports Grill"],
 }
 
 rng = np.random.default_rng(SEED)

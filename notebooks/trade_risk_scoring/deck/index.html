@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Real-time trade risk scoring, measured</title>
+<link rel="stylesheet" href="colors_and_type.css">
+<style>
+  html,body{margin:0;background:#0e1a1f;}
+  deck-stage:not(:defined){visibility:hidden}
+
+  /* ---- slide base ---- */
+  section{font-family:var(--font-sans);color:var(--db-ink);background:var(--db-oat-light);overflow:hidden;}
+  .slide{position:absolute;inset:0;padding:72px 88px;display:flex;flex-direction:column;}
+  .slide.dark{background:var(--db-navy);color:#F4F1ED;}
+  .slide.ink{background:var(--db-ink-deep);color:#F4F1ED;}
+  .slide.white{background:#fff;}
+  .slide.coral{background:var(--db-coral);color:#fff;}
+
+  /* ---- shared chrome ---- */
+  .eyebrow{font-size:14px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--db-lava);}
+  .dark .eyebrow,.ink .eyebrow,.coral .eyebrow{color:#FFC9BF;}
+  .title{font-size:56px;font-weight:700;line-height:1.04;letter-spacing:-.02em;color:var(--db-navy);}
+  .dark .title,.ink .title,.coral .title{color:#fff;}
+  .title .em{color:var(--db-lava);font-style:italic;}
+  .dark .title .em,.ink .title .em{color:var(--db-coral);}
+  .subtitle{font-size:22px;font-weight:400;line-height:1.4;color:var(--db-ink-soft);}
+  .dark .subtitle,.ink .subtitle{color:#B9C6CB;}
+  .body{font-size:18px;line-height:1.6;color:var(--db-ink);}
+  .footer{position:absolute;left:88px;right:88px;bottom:40px;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--db-ink-muted);}
+  .dark .footer,.ink .footer{color:#7E9098;}
+  .accent-bar{width:64px;height:6px;background:var(--db-lava);border-radius:3px;}
+  .logo-tl{height:30px;width:auto;align-self:flex-start;}
+
+  /* ---- bullets (coral square markers) ---- */
+  ul.bullets{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px;}
+  ul.bullets li{position:relative;padding-left:26px;font-size:18px;line-height:1.45;color:var(--db-ink);}
+  ul.bullets li::before{content:"";position:absolute;left:0;top:9px;width:9px;height:9px;border-radius:2px;background:var(--db-coral);}
+  .dark ul.bullets li,.ink ul.bullets li{color:#D9E1E4;}
+
+  /* ---- numbered agenda / list rows ---- */
+  .rows{display:flex;flex-direction:column;gap:0;max-width:820px;}
+  .rows .r{display:flex;gap:24px;align-items:baseline;padding:20px 0;border-bottom:1px solid var(--db-line);}
+  .rows .r:last-child{border-bottom:0;}
+  .rows .rn{font-family:var(--font-mono);font-size:20px;color:var(--db-coral);width:44px;flex:none;}
+  .rows .rt{font-size:24px;font-weight:500;color:var(--db-navy);}
+  .dark .rows .r,.ink .rows .r{border-color:rgba(255,255,255,.14);}
+  .dark .rows .rt,.ink .rows .rt{color:#fff;}
+
+  /* ---- cards (3-up) ---- */
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:44px;}
+  .card{background:#fff;border-radius:14px;box-shadow:var(--shadow-md);padding:30px;display:flex;flex-direction:column;gap:12px;}
+  .card .pico{width:52px;height:52px;border-radius:12px;background:var(--db-oat-medium);display:flex;align-items:center;justify-content:center;}
+  .card .pico span{width:20px;height:20px;border-radius:5px;background:var(--db-coral);}
+  .card .ct{font-size:24px;font-weight:700;color:var(--db-navy);}
+  .card .cb{font-size:16px;line-height:1.5;color:var(--db-ink-soft);}
+
+  /* ---- stats (big numbers) ---- */
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;}
+  .stat{display:flex;flex-direction:column;gap:6px;}
+  .stat .num{font-size:88px;font-weight:700;letter-spacing:-.03em;color:var(--db-lava);line-height:1;}
+  .stat .lab{font-size:18px;color:#B9C6CB;max-width:300px;line-height:1.4;}
+  .slide:not(.dark):not(.ink) .stat .lab{color:var(--db-ink-soft);}
+
+  /* ---- action title (kicker + full-sentence takeaway + coral-tipped rule) ---- */
+  .action-kicker{font-size:14px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--db-lava);}
+  .action-title{font-size:34px;font-weight:700;line-height:1.18;letter-spacing:-.015em;color:var(--db-navy);max-width:1040px;}
+  .action-title .em{color:var(--db-lava);font-style:italic;}
+  .action-rule{height:3px;width:100%;background:var(--db-oat-medium);margin:20px 0 28px;position:relative;}
+  .action-rule::before{content:"";position:absolute;left:0;top:0;height:3px;width:88px;background:var(--db-lava);}
+  .source-line{position:absolute;left:88px;bottom:30px;font-size:12px;font-style:italic;color:var(--db-ink-muted);}
+
+  /* ---- executive summary (numbered takeaways) ---- */
+  .exsum{display:flex;flex-direction:column;gap:0;margin-top:8px;}
+  .exsum .item{display:grid;grid-template-columns:56px 1fr;gap:22px;padding:20px 0;border-bottom:1px solid var(--db-line);align-items:start;}
+  .exsum .item:last-child{border-bottom:0;}
+  .exsum .n{font-family:var(--font-mono);font-size:24px;font-weight:500;color:var(--db-lava);line-height:1.2;}
+  .exsum .h{font-size:21px;font-weight:700;color:var(--db-navy);margin-bottom:3px;}
+  .exsum .d{font-size:16px;line-height:1.45;color:var(--db-ink-soft);}
+
+  /* ---- insight callout (navy "so what" box) ---- */
+  .insight{background:var(--db-navy);color:#F4F1ED;border-radius:12px;padding:24px 26px;display:flex;flex-direction:column;gap:10px;}
+  .insight .ih{font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--db-coral);}
+  .insight .it{font-size:20px;font-weight:600;line-height:1.35;}
+
+  /* ---- comparison table (coral header, banded rows, mono numerals) ---- */
+  .dv-table{border-collapse:collapse;width:100%;font-family:var(--font-sans);}
+  .dv-table th{background:var(--db-coral);color:#fff;font-weight:700;text-align:left;padding:14px 20px;font-size:16px;letter-spacing:.01em;}
+  .dv-table th:first-child{border-top-left-radius:8px;}
+  .dv-table th:last-child{border-top-right-radius:8px;}
+  .dv-table td{padding:14px 20px;font-size:17px;color:var(--db-ink);line-height:1.4;vertical-align:top;}
+  .dv-table tbody tr:nth-child(odd){background:#fff;}
+  .dv-table tbody tr:nth-child(even){background:#F3F3F3;}
+  .dv-table tbody tr td:first-child{font-weight:700;color:var(--db-navy);}
+  .dv-table .good{color:var(--db-green-700);font-weight:600;}
+  .dv-table .bad{color:var(--db-maroon);font-weight:600;}
+
+  /* ---- four-step flow (numbered chips + coral arrows) ---- */
+  .stepflow{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:12px;align-items:stretch;}
+  .step{padding:0 22px;display:flex;flex-direction:column;gap:12px;position:relative;}
+  .step .sn{width:44px;height:44px;border-radius:50%;color:#fff;font-family:var(--font-mono);font-size:20px;display:flex;align-items:center;justify-content:center;background:var(--db-navy);}
+  .step:nth-child(2) .sn{background:var(--db-lava);}
+  .step:nth-child(3) .sn{background:var(--db-navy-700);}
+  .step:nth-child(4) .sn{background:var(--db-green);}
+  .step .sh{font-size:19px;font-weight:700;color:var(--db-navy);line-height:1.2;}
+  .step .sd{font-size:16px;line-height:1.45;color:var(--db-ink-soft);}
+  .step:not(:last-child)::after{content:"\2192";position:absolute;right:-9px;top:10px;color:var(--db-coral);font-size:22px;font-weight:700;}
+
+  /* ---- code / endpoint panel (DM Mono) ---- */
+  .code-card{background:var(--db-navy);border-radius:12px;padding:24px 28px;font-family:var(--font-mono);color:#E8EEF0;font-size:16px;line-height:1.75;box-shadow:var(--shadow-md);}
+  .code-card .cmt{color:#7E9098;}
+  .code-card .acc{color:var(--db-coral);}
+  .code-card .kw{color:#9ED6C4;}
+</style>
+
+</head>
+<body>
+<deck-stage width="1280" height="720">
+
+  <section data-pattern="cover" data-label="Cover">
+    <div class="slide dark">
+      <img src="assets/brand/databricks-logo-white.svg" alt="Databricks" class="logo-tl">
+      <div style="display:flex;align-items:center;gap:14px;margin-top:40px;">
+        <div class="accent-bar"></div>
+        <span class="eyebrow">Model Serving reference build</span>
+      </div>
+      <div style="margin-top:auto;max-width:820px;">
+        <div class="title" style="font-size:72px;">Real-time trade risk scoring, <span class="em">measured</span></div>
+        <div class="subtitle" style="margin-top:24px;">How the build works, and what a laptop load test showed against a live Azure endpoint.</div>
+      </div>
+      <img src="assets/brand/illustration-nodal-02.svg" style="position:absolute;right:64px;top:90px;height:300px;opacity:.95;" alt="">
+      <div class="footer"><span>Databricks</span><span>December 2026</span></div>
+    </div>
+  </section>
+
+  <section data-pattern="exec-summary" data-label="Summary">
+    <div class="slide">
+      <div class="action-kicker">Summary</div>
+      <div class="action-title" style="margin-top:8px;">The endpoint clears a 2 s latency target by more than 10x</div>
+      <div class="action-rule"></div>
+      <div class="exsum">
+        <div class="item"><div class="n">01</div><div><div class="h">149 ms P95 at 11 TPS</div><div class="d">That is about 1M scores a day, with zero errors on a Small CPU endpoint and 20% new entities. At 20 TPS the P95 holds.</div></div></div>
+        <div class="item"><div class="n">02</div><div><div class="h">Features join on the server</div><div class="d">The client sends four keys and three raw inputs. The endpoint looks up eight aggregates and derives price per kg.</div></div></div>
+        <div class="item"><div class="n">03</div><div><div class="h">New entities now score</div><div class="d">Version 4 rejected unseen importers. Version 5 treats missing features as NaN and returns a fraud probability.</div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-pattern="four-step" data-label="Construction">
+    <div class="slide">
+      <div class="action-kicker">Construction</div>
+      <div class="action-title" style="margin-top:8px;">Four steps from raw declarations to a live endpoint</div>
+      <div class="action-rule"></div>
+      <div class="stepflow">
+        <div class="step"><div class="sn">1</div><div class="sh">Feature tables</div><div class="sd">Aggregate history per importer, declarant, HS6 code and country into Unity Catalog feature tables.</div></div>
+        <div class="step"><div class="sn">2</div><div class="sh">Online store</div><div class="sd">Publish the tables to a Lakebase-backed online store for low-latency lookups.</div></div>
+        <div class="step"><div class="sn">3</div><div class="sh">Train and log</div><div class="sd">Join features with FeatureLookup, train XGBoost, and log with fe.log_model to Unity Catalog.</div></div>
+        <div class="step"><div class="sn">4</div><div class="sh">Serve</div><div class="sd">Model Serving joins online features with managed auth. The model holds no tokens.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-pattern="two-column" data-label="Request shape">
+    <div class="slide white">
+      <span class="eyebrow">Request shape</span>
+      <div class="title" style="margin-top:14px;font-size:42px;">Clients send keys and the endpoint adds the rest</div>
+      <div style="display:flex;gap:48px;margin-top:44px;">
+        <div style="flex:1;">
+          <div style="font-size:15px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--db-ink-muted);margin-bottom:18px;">Client sends</div>
+          <ul class="bullets">
+            <li>Entity keys: importer, declarant, HS6 code, country of origin</li>
+            <li>Raw inputs: tax rate, net mass, item price</li>
+            <li>Parsed from an XML manifest on the client</li>
+          </ul>
+        </div>
+        <div style="width:1px;background:var(--db-line);"></div>
+        <div style="flex:1;">
+          <div style="font-size:15px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--db-lava);margin-bottom:18px;">Endpoint adds</div>
+          <ul class="bullets">
+            <li>Eight aggregates from the online store: counts, fraud rates, average HS6 price</li>
+            <li>Price per kg from an on-demand UC function</li>
+            <li>A fraud probability from XGBoost</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section data-pattern="section-divider" data-label="Load test">
+    <div class="slide dark" style="justify-content:center;">
+      <span class="eyebrow">Section 02</span>
+      <div class="title" style="font-size:64px;margin-top:18px;max-width:900px;">Load testing from a laptop</div>
+    </div>
+  </section>
+
+  <section data-pattern="code-reference" data-label="Load tester">
+    <div class="slide">
+      <span class="eyebrow">Load tester</span>
+      <div class="title" style="margin-top:14px;font-size:38px;">An open-loop test on the production wire path</div>
+      <div style="display:flex;gap:40px;margin-top:32px;align-items:flex-start;">
+        <ul class="bullets" style="flex:1;">
+          <li>Builds a manifest, parses it, sends keys and inputs</li>
+          <li>Fires at a fixed rate, so queueing shows up as latency</li>
+          <li>Authenticates with your CLI login, no stored token</li>
+          <li>Samples real entities so lookups hit</li>
+        </ul>
+        <div class="code-card" style="flex:1.2;">
+          <span class="cmt"># TPS ramp, 30 s per step</span><br>
+          uv run loadtest.py <span class="kw">--profile</span> azure<br>
+          &nbsp;&nbsp;<span class="kw">--steps</span> <span class="acc">1,5,11,20</span> <span class="kw">--duration</span> 30<br>
+          <br>
+          <span class="cmt"># batch style, 500 per request</span><br>
+          uv run loadtest.py <span class="kw">--profile</span> azure<br>
+          &nbsp;&nbsp;<span class="kw">--batch</span> <span class="acc">500</span> <span class="kw">--steps</span> 1
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section data-pattern="comparison-table" data-label="Results">
+    <div class="slide">
+      <div class="action-kicker">Results, model v5, 20% new entities</div>
+      <div class="action-title" style="margin-top:8px;">Latency stays flat from 1 to 20 TPS</div>
+      <div class="action-rule"></div>
+      <table class="dv-table">
+        <thead><tr><th>Target load</th><th>Achieved</th><th>Errors</th><th>P50</th><th>P95</th><th>P99</th></tr></thead>
+        <tbody>
+          <tr><td>1 TPS</td><td>1.0 TPS</td><td>0</td><td>140 ms</td><td>155 ms</td><td>196 ms</td></tr>
+          <tr><td>5 TPS</td><td>5.0 TPS</td><td>0</td><td>137 ms</td><td>146 ms</td><td>187 ms</td></tr>
+          <tr><td>11 TPS</td><td>11.0 TPS</td><td>0</td><td>138 ms</td><td class="good">149 ms</td><td>200 ms</td></tr>
+          <tr><td>20 TPS</td><td>19.9 TPS</td><td>0</td><td>137 ms</td><td>145 ms</td><td>176 ms</td></tr>
+          <tr><td>500 per batch</td><td>527 decl/s</td><td>0</td><td>161 ms</td><td>192 ms</td><td>202 ms</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section data-pattern="stats" data-label="Headroom">
+    <div class="slide dark">
+      <span class="eyebrow">Headroom</span>
+      <div class="title" style="margin-top:14px;font-size:42px;color:#fff;">Room to grow on the smallest endpoint size</div>
+      <div class="stats" style="margin-top:auto;margin-bottom:40px;">
+        <div class="stat"><span class="num">149ms</span><span class="lab">P95 at 11 TPS, client-measured round trip</span></div>
+        <div class="stat"><span class="num">0</span><span class="lab">errors across 1,110 requests with new entities</span></div>
+        <div class="stat"><span class="num">527/s</span><span class="lab">declarations scored in 500-row batches</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-pattern="content-bullets" data-label="Findings">
+    <div class="slide">
+      <span class="eyebrow">Findings</span>
+      <div class="title" style="margin-top:14px;font-size:42px;">New entities exposed a gap in version 4</div>
+      <div class="subtitle" style="margin-top:12px;">Version 4 failed on any importer or declarant missing from the feature tables.</div>
+      <div style="display:flex;gap:56px;margin-top:40px;align-items:flex-start;">
+        <ul class="bullets" style="flex:1;">
+          <li>Null online features reached XGBoost as object columns and returned HTTP 400</li>
+          <li>Version 5 casts every feature to float, so missing values score as NaN</li>
+          <li>Version 5 returns the fraud probability instead of a 0/1 label</li>
+          <li>Scale-to-zero is on, so warm the endpoint first: a cold start took about 60 s</li>
+        </ul>
+        <img src="assets/brand/illustration-nodal-05.svg" style="width:300px;height:auto;" alt="">
+      </div>
+      <div class="footer"><span>Databricks</span><span></span></div>
+    </div>
+  </section>
+
+  <section data-pattern="closer" data-label="Next steps">
+    <div class="slide dark" style="justify-content:center;align-items:flex-start;">
+      <img src="assets/brand/databricks-logo-white.svg" alt="Databricks" style="height:30px;width:auto;margin-bottom:40px;">
+      <div class="title" style="font-size:80px;">Next steps</div>
+      <div class="subtitle" style="margin-top:20px;">Rerun at production data volume, set a latency alert, and onboard the model to shared MLOps foundations.</div>
+      <div style="display:flex;align-items:center;gap:14px;margin-top:40px;">
+        <div class="accent-bar"></div>
+        <span style="font-size:15px;color:#B9C6CB;">notebooks/trade_risk_scoring</span>
+      </div>
+    </div>
+  </section>
+
+</deck-stage>
+<script src="deck-stage.js"></script>
+</body>
+</html>

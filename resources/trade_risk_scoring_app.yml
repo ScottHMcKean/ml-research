@@ -1,0 +1,20 @@
+# Trade Risk Scoring — manifest generator Databricks App (AWS workspace).
+#
+# The app runs on AWS and calls the Azure scoring endpoint. Deploy to the AWS
+# target in isolation:
+#   databricks bundle deploy -t skunkworks_aws --select trade_risk_app --profile skunkworks_aws
+#
+# Cross-cloud auth: the app needs a bearer token for the Azure workspace with
+# CAN_QUERY on the `trade_risk_scorer` endpoint. Store it as an app secret and
+# reference it from app.yaml (AZURE_TOKEN valueFrom: azure_token). Create the
+# secret after the first deploy, e.g.:
+#   databricks secrets create-scope trade_risk --profile skunkworks_aws
+#   databricks secrets put-secret trade_risk azure_token --profile skunkworks_aws
+# then bind it as the app's `azure_token` secret resource in the UI or via
+# `databricks apps create-update` (see databricks-lakebase/apps skills).
+resources:
+  apps:
+    trade_risk_app:
+      name: "trade-risk-manifest"
+      description: "Generates synthetic shipment manifests and scores them on the Azure endpoint."
+      source_code_path: ../notebooks/trade_risk_scoring/app
