@@ -70,15 +70,15 @@ P=fe-vm-shm-skunkworks
 B=/Workspace/Users/$(whoami)@databricks.com/serving_orchestrator
 
 # 1. Train + deploy both CPU-SMALL endpoints (one-off serverless runs).
-databricks workspace import --file notebooks/serving_orchestrator/01_train_deploy_pyfunc.ipynb  "$B/01_train_deploy_pyfunc"  --format JUPYTER --overwrite -p $P
-databricks workspace import --file notebooks/serving_orchestrator/02_train_deploy_xgboost.ipynb "$B/02_train_deploy_xgboost" --format JUPYTER --overwrite -p $P
+databricks workspace import --file serving_orchestrator/01_train_deploy_pyfunc.ipynb  "$B/01_train_deploy_pyfunc"  --format JUPYTER --overwrite -p $P
+databricks workspace import --file serving_orchestrator/02_train_deploy_xgboost.ipynb "$B/02_train_deploy_xgboost" --format JUPYTER --overwrite -p $P
 databricks jobs submit --json '{"run_name":"orch-pyfunc","tasks":[{"task_key":"t","notebook_task":{"notebook_path":"'$B'/01_train_deploy_pyfunc"}}]}' -p $P
 databricks jobs submit --json '{"run_name":"orch-xgboost","tasks":[{"task_key":"t","notebook_task":{"notebook_path":"'$B'/02_train_deploy_xgboost"}}]}' -p $P
 
 # 2. Create the app, sync source, grant its service principal CAN_QUERY on both
 #    endpoints (by endpoint ID, not name), then deploy.
 databricks apps create serving-orchestrator -p $P
-databricks sync notebooks/serving_orchestrator/app "$B/app" --full -p $P
+databricks sync serving_orchestrator/app "$B/app" --full -p $P
 databricks apps deploy serving-orchestrator --source-code-path "$B/app" -p $P
 ```
 

@@ -9,11 +9,11 @@ resources:
       tasks:
         - task_key: train_deploy
           notebook_task:
-            notebook_path: ../notebooks/serving_orchestrator/01_train_deploy_pyfunc.ipynb
+            notebook_path: ../01_train_deploy_pyfunc.ipynb
 
     train_tree_xgboost:
       name: "[orchestrator] train + deploy tree xgboost endpoint"
       tasks:
         - task_key: train_deploy
           notebook_task:
-            notebook_path: ../notebooks/serving_orchestrator/02_train_deploy_xgboost.ipynb
+            notebook_path: ../02_train_deploy_xgboost.ipynb

@@ -17,27 +17,27 @@ resources:
         - task_key: ingest
           environment_key: serverless
           notebook_task:
-            notebook_path: ../notebooks/gorda_ridge/00_ingest.py
+            notebook_path: ../00_ingest.py
 
         - task_key: process
           depends_on:
             - task_key: ingest
           environment_key: serverless
           notebook_task:
-            notebook_path: ../notebooks/gorda_ridge/01_process.py
+            notebook_path: ../01_process.py
 
         - task_key: eda
           depends_on:
             - task_key: process
           environment_key: serverless
           notebook_task:
-            notebook_path: ../notebooks/gorda_ridge/02_eda.py
+            notebook_path: ../02_eda.py
 
         - task_key: ml
           depends_on:
             - task_key: process
           environment_key: serverless
           notebook_task:
-            notebook_path: ../notebooks/gorda_ridge/03_ml.py
+            notebook_path: ../03_ml.py
             base_parameters:
               experiment_path: "/Shared/gordaridge"

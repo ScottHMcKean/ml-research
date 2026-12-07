@@ -2,7 +2,14 @@ bundle:
   name: distributed-xgboost-profiling
 
 include:
-  - resources/*.yml
+  - anomaly_detection/resources/*.yml
+  - cuopt_diet_optimization/resources/*.yml
+  - distributed_xgboost/resources/*.yml
+  - fraud_detection/resources/*.yml
+  - gorda_ridge/resources/*.yml
+  - payments_realtime_featurestore/resources/*.yml
+  - ray_on_databricks/resources/*.yml
+  - serving_orchestrator/resources/*.yml
 
 targets:
   dev:
@@ -20,4 +27,4 @@ targets:
     workspace:
       profile: fe-vm-shm-skunkworks
 
-  # Trade Risk Scoring has its own bundle: notebooks/trade_risk_scoring/databricks.yml
+  # trade_risk_scoring/ and intro_to_agentic_ml/ have their own bundles (databricks.yml in each).

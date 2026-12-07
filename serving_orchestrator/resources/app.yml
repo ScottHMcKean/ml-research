@@ -4,7 +4,7 @@
 #   databricks bundle deploy -t skunkworks
 # (bundle deploy has no per-resource selector — it deploys every resource in the
 # bundle. To bring up just this app in isolation, use the apps CLI flow in the
-# notebooks/serving_orchestrator/README.md.)
+# serving_orchestrator/README.md.)
 #
 # For every serving_endpoint node in the app's graph.yaml, add a matching
 # serving_endpoint resource below so the app's service principal is granted
@@ -14,7 +14,7 @@ resources:
     serving_orchestrator_app:
       name: "serving-orchestrator"
       description: "Config-driven FastAPI orchestrator over Databricks model serving endpoints."
-      source_code_path: ../notebooks/serving_orchestrator/app
+      source_code_path: ../app
 
       resources:
         - name: tree-pyfunc-endpoint

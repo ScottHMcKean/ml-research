@@ -1,7 +1,7 @@
 # Trade Risk Scoring bundle.
 #
 # Deploy the scoring pipeline to the workspace that holds your data:
-#   cd notebooks/trade_risk_scoring
+#   cd trade_risk_scoring
 #   databricks bundle deploy  -t scoring --profile <profile> --var catalog=<catalog>
 #   databricks bundle run trade_risk_pipeline -t scoring --profile <profile> --var catalog=<catalog>
 #

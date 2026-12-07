@@ -12,21 +12,21 @@ resources:
       tasks:
         - task_key: data_prep
           notebook_task:
-            notebook_path: ../notebooks/fraud_detection/00_data_prep.py
+            notebook_path: ../00_data_prep.py
           job_cluster_key: fraud_ml_cluster
 
         - task_key: train_and_register
           depends_on:
             - task_key: data_prep
           notebook_task:
-            notebook_path: ../notebooks/fraud_detection/01_train_xgboost.py
+            notebook_path: ../01_train_xgboost.py
           job_cluster_key: fraud_ml_cluster
 
         - task_key: batch_inference
           depends_on:
             - task_key: train_and_register
           notebook_task:
-            notebook_path: ../notebooks/fraud_detection/02_batch_inference.py
+            notebook_path: ../02_batch_inference.py
           job_cluster_key: fraud_ml_cluster
 
     fraud_detection_streaming:
@@ -37,7 +37,7 @@ resources:
       tasks:
         - task_key: streaming_inference
           notebook_task:
-            notebook_path: ../notebooks/fraud_detection/04_streaming_inference.py
+            notebook_path: ../04_streaming_inference.py
           new_cluster:
             spark_version: "17.3.x-cpu-ml-scala2.13"
             node_type_id: "Standard_D8ds_v5"

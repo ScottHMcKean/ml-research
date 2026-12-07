@@ -92,7 +92,7 @@ aggregates, so the model learns the new-entity case.
 ## Deploy and run
 
 ```bash
-cd notebooks/trade_risk_scoring
+cd trade_risk_scoring
 databricks bundle deploy -t scoring --profile <profile> --var catalog=<catalog>
 databricks bundle run trade_risk_pipeline -t scoring --profile <profile> --var catalog=<catalog>
 ```
@@ -116,7 +116,7 @@ a new model version becomes `champion`, and the endpoint is updated to it.
 ## Test
 
 ```bash
-cd notebooks/trade_risk_scoring
+cd trade_risk_scoring
 uv run --no-project --with-requirements requirements-dev.txt pytest          # unit tests
 TRADE_RISK_PROFILE=<profile> uv run --no-project --with-requirements requirements-dev.txt pytest -m live
 ```
@@ -131,7 +131,7 @@ entities and a missing input.
 See `loadtest/README.md`. For example:
 
 ```bash
-cd notebooks/trade_risk_scoring/loadtest
+cd trade_risk_scoring/loadtest
 uv run loadtest.py --profile <profile> --catalog <catalog> --unseen-frac 0.2 --steps 1,5,11,20 --duration 30
 ```
 

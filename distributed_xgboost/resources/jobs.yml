@@ -5,7 +5,7 @@ resources:
       tasks:
         - task_key: data_prep
           notebook_task:
-            notebook_path: ../notebooks/distributed_xgboost/00_data_prep.py
+            notebook_path: ../00_data_prep.py
           new_cluster:
             spark_version: "17.3.x-cpu-ml-scala2.13"
             node_type_id: "Standard_D8ds_v5"
@@ -27,7 +27,7 @@ resources:
       tasks:
         - task_key: train_ray
           notebook_task:
-            notebook_path: ../notebooks/distributed_xgboost/03_xgboost_ray.py
+            notebook_path: ../03_xgboost_ray.py
           job_cluster_key: shared_ml_cluster
 
         - task_key: train_pyspark
@@ -35,7 +35,7 @@ resources:
             - task_key: train_ray
           run_if: ALL_DONE
           notebook_task:
-            notebook_path: ../notebooks/distributed_xgboost/02_xgboost_pyspark.py
+            notebook_path: ../02_xgboost_pyspark.py
           job_cluster_key: shared_ml_cluster
 
         - task_key: train_python
@@ -43,5 +43,5 @@ resources:
             - task_key: train_pyspark
           run_if: ALL_DONE
           notebook_task:
-            notebook_path: ../notebooks/distributed_xgboost/01_xgboost_python.py
+            notebook_path: ../01_xgboost_python.py
           job_cluster_key: shared_ml_cluster

@@ -4,7 +4,7 @@ version = "0.0.2"
 description = "A research repository dedicated to machine learning"
 authors = ["Scott McKean <scott.mckean@databricks.com>"]
 readme = "README.md"
-packages = [{include = "src"}]
+package-mode = false  # a collection of demo folders, not an installable package
 
 [tool.poetry.dependencies]
 python = "^3.9"

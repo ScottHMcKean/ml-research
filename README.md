@@ -1,28 +1,60 @@
 # ml-research
-A research repository dedicated dedicated to doing research on machine learning and mlops - everything but time series and generative AI. 
 
-Time series are covered here: https://github.com/ScottHMcKean/timeseries_research
+This repository contains machine learning and MLOps examples for Databricks. It does
+not contain time series or generative AI examples:
 
-Generative AI is covered here: https://github.com/ScottHMcKean/genai_notebooks
+- Time series: https://github.com/ScottHMcKean/timeseries_research
+- Generative AI: https://github.com/ScottHMcKean/genai_notebooks
 
 ## Structure
 
-Source code is organized under the `src` directory. Each topic is a subdirectory. Notebooks meant to be run on Databricks are located in the `db_nb` directory. Notebooks meant for local testing (on MacOS generally) are located in the `local_nb` directory.
+Each folder at the root is one example. A folder contains all the files for its
+example: notebooks, code, job definitions (`resources/`), apps, tests and a README.
 
-## Setup
+| Folder | Content |
+|--------|---------|
+| `anomaly_detection/` | Rare-failure anomaly detection with PCA and an autoencoder |
+| `cuopt_diet_optimization/` | NVIDIA cuOpt linear programming on serverless GPU |
+| `deepar_forecasting/` | DeepAR forecasting with PyTorch Lightning |
+| `distributed_xgboost/` | XGBoost on one node, on Spark and on Ray |
+| `endpoint_lakebase/` | Model Serving endpoints that use Lakebase |
+| `feature_serving/` | Online tables for feature serving |
+| `fraud_detection/` | Classic ML fraud detection, from data to streaming inference |
+| `gorda_ridge/` | Ingest, processing, EDA and ML for a geoscience data set |
+| `intro_to_agentic_ml/` | Hands-on workshop: ML on Databricks (own bundle) |
+| `kedro_iris/` | Kedro project for the Iris data set |
+| `knowledge_graphs/` | Knowledge graph example |
+| `ml_lineage/` | Lineage from a prediction table back to its model in Unity Catalog |
+| `mlflow_local_server/` | Local MLflow server that uses Databricks |
+| `payments_realtime_featurestore/` | Real-time feature store, serving and benchmark for payments |
+| `ray_on_databricks/` | Ray on Databricks for ML |
+| `reinforcement_learning/` | CartPole DQN |
+| `serverless_gpu_volumes/` | Load models and data sets from UC Volumes on serverless GPU |
+| `serving_orchestrator/` | App that orchestrates Model Serving endpoints |
+| `survival_analysis/` | Weibull survival analysis |
+| `tensorflow_dataloader/` | TensorFlow data loaders on Databricks |
+| `trade_risk_scoring/` | Real-time trade risk scoring with MLOps from training to production (own bundle) |
+| `utils/` | Shared system checks |
 
-This project uses Poetry for dependency management. To get started:
+## Deploy the examples
 
-1. Install dependencies:
-   ```bash
-   poetry install
-   ```
+The root `databricks.yml` is a Declarative Automation Bundle. It includes the
+`resources/` folder of each example. Two examples have their own bundle:
+`intro_to_agentic_ml/` and `trade_risk_scoring/`. Deploy those from their folder.
 
-2. Activate the virtual environment:
-   ```bash
-   poetry shell
-   ```
+```bash
+databricks bundle deploy -t dev --profile <profile>
+```
+
+## Set up a local environment
+
+This project uses Poetry for dependencies. It is not an installable package.
+
+```bash
+poetry install
+poetry shell
+```
 
 ## License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+This project uses the MIT License. Refer to the LICENSE file.

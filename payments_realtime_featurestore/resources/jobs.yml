@@ -1,5 +1,5 @@
 # Payments real-time feature-store + serving demo.
-# Infrastructure and orchestration for notebooks/payments_realtime_featurestore/.
+# Infrastructure and orchestration for payments_realtime_featurestore/.
 #
 # Compute is serverless (the FE-VM workspace is serverless-only); the notebooks %pip
 # install their own ML deps (databricks-feature-engineering, lightgbm).
@@ -26,37 +26,37 @@ resources:
       tasks:
         - task_key: seed_data
           notebook_task:
-            notebook_path: ../notebooks/payments_realtime_featurestore/01_seed_data.py
+            notebook_path: ../01_seed_data.py
             base_parameters:
               catalog: ${var.payments_catalog}
         - task_key: feature_engineering
           depends_on: [{task_key: seed_data}]
           notebook_task:
-            notebook_path: ../notebooks/payments_realtime_featurestore/02_feature_engineering.py
+            notebook_path: ../02_feature_engineering.py
             base_parameters:
               catalog: ${var.payments_catalog}
         - task_key: online_store
           depends_on: [{task_key: feature_engineering}]
           notebook_task:
-            notebook_path: ../notebooks/payments_realtime_featurestore/03_online_store.py
+            notebook_path: ../03_online_store.py
             base_parameters:
               catalog: ${var.payments_catalog}
         - task_key: train_register
           depends_on: [{task_key: online_store}]
           notebook_task:
-            notebook_path: ../notebooks/payments_realtime_featurestore/04_train_register.py
+            notebook_path: ../04_train_register.py
             base_parameters:
               catalog: ${var.payments_catalog}
         - task_key: serving
           depends_on: [{task_key: train_register}]
           notebook_task:
-            notebook_path: ../notebooks/payments_realtime_featurestore/05_serving.py
+            notebook_path: ../05_serving.py
             base_parameters:
               catalog: ${var.payments_catalog}
         - task_key: benchmark
           depends_on: [{task_key: serving}]
           notebook_task:
-            notebook_path: ../notebooks/payments_realtime_featurestore/06_benchmark.py
+            notebook_path: ../06_benchmark.py
             base_parameters:
               catalog: ${var.payments_catalog}
 
@@ -69,7 +69,7 @@ resources:
       tasks:
         - task_key: backfill
           notebook_task:
-            notebook_path: ../notebooks/payments_realtime_featurestore/08_backfill_cache.py
+            notebook_path: ../08_backfill_cache.py
             base_parameters:
               catalog: ${var.payments_catalog}
               grain: both
@@ -84,7 +84,7 @@ resources:
       tasks:
         - task_key: counters
           notebook_task:
-            notebook_path: ../notebooks/payments_realtime_featurestore/07_streaming_counters.py
+            notebook_path: ../07_streaming_counters.py
             base_parameters:
               catalog: ${var.payments_catalog}
               mode: batch
@@ -97,7 +97,7 @@ resources:
       tasks:
         - task_key: counters_rt
           notebook_task:
-            notebook_path: ../notebooks/payments_realtime_featurestore/07_streaming_counters.py
+            notebook_path: ../07_streaming_counters.py
             base_parameters:
               catalog: ${var.payments_catalog}
               mode: loop
@@ -111,7 +111,7 @@ resources:
       tasks:
         - task_key: freshness_kpi
           notebook_task:
-            notebook_path: ../notebooks/payments_realtime_featurestore/10_freshness_kpi.py
+            notebook_path: ../10_freshness_kpi.py
             base_parameters:
               catalog: ${var.payments_catalog}
               rows_per_second: "200"
@@ -125,7 +125,7 @@ resources:
       tasks:
         - task_key: kafka_io
           notebook_task:
-            notebook_path: ../notebooks/payments_realtime_featurestore/09_kafka_io.py
+            notebook_path: ../09_kafka_io.py
             base_parameters:
               catalog: ${var.payments_catalog}
               kafka_bootstrap: ""
@@ -137,7 +137,7 @@ resources:
     payments_app:
       name: "payments-feature-store-demo"
       description: "Instrumented latency walk: Kafka -> serving (automatic FE feature lookup) -> Kafka."
-      source_code_path: ../notebooks/payments_realtime_featurestore/app
+      source_code_path: ../app
       resources:
         - name: backfill-job
           job:
