@@ -1,0 +1,87 @@
+# Trade Risk Scoring bundle.
+#
+# Deploy the scoring pipeline to the workspace that holds your data:
+#   cd notebooks/trade_risk_scoring
+#   databricks bundle deploy  -t scoring --profile <profile> --var catalog=<catalog>
+#   databricks bundle run trade_risk_pipeline -t scoring --profile <profile> --var catalog=<catalog>
+#
+# Optional client app (a second workspace that calls the endpoint over HTTPS):
+#   1. Set AZURE_HOST in app/app.yaml to the scoring workspace URL.
+#   2. On the client workspace, store a token with CAN_QUERY on the endpoint:
+#        databricks secrets create-scope trade_risk --profile <client-profile>
+#        databricks secrets put-secret trade_risk azure_token --profile <client-profile>
+#   3. databricks bundle deploy -t client_app --profile <client-profile>
+# The laptop load tester (loadtest/) does the same job without a second workspace.
+bundle:
+  name: trade-risk-scoring
+
+variables:
+  catalog:
+    description: Existing Unity Catalog catalog to write into.
+    default: main
+  schema:
+    description: Schema for tables, feature tables, the UDF and the model.
+    default: trade_risk
+  endpoint_name:
+    description: Model Serving endpoint name.
+    default: trade_risk_scorer
+  online_store:
+    description: Name of the Lakebase-backed online feature store.
+    default: trade-risk-online
+  workload_size:
+    description: Serving workload size (Small, Medium, Large).
+    default: Small
+  scale_to_zero:
+    description: Scale the endpoint to zero when idle ("true" or "false").
+    default: "true"
+
+targets:
+  scoring:
+    default: true
+    mode: development
+    resources:
+      jobs:
+        trade_risk_pipeline:
+          name: "Trade Risk: data, train and deploy"
+          # Serverless compute; each notebook installs its own extra libs.
+          # Job parameters reach every task as notebook widgets.
+          parameters:
+            - { name: catalog, default: "${var.catalog}" }
+            - { name: schema, default: "${var.schema}" }
+            - { name: endpoint_name, default: "${var.endpoint_name}" }
+            - { name: online_store, default: "${var.online_store}" }
+            - { name: workload_size, default: "${var.workload_size}" }
+            - { name: scale_to_zero, default: "${var.scale_to_zero}" }
+          tasks:
+            - task_key: data_prep
+              notebook_task: { notebook_path: ./00_data_prep.py }
+            - task_key: feature_aggregation
+              depends_on: [{ task_key: data_prep }]
+              notebook_task: { notebook_path: ./01_feature_aggregation.py }
+            - task_key: online_store
+              depends_on: [{ task_key: feature_aggregation }]
+              notebook_task: { notebook_path: ./02_online_store.py }
+            - task_key: train
+              depends_on: [{ task_key: feature_aggregation }]
+              notebook_task: { notebook_path: ./03_train_xgboost.py }
+            - task_key: deploy_serving
+              depends_on: [{ task_key: train }, { task_key: online_store }]
+              notebook_task: { notebook_path: ./04_model_serving.py }
+            - task_key: batch_inference
+              depends_on: [{ task_key: deploy_serving }]
+              notebook_task: { notebook_path: ./05_batch_inference.py }
+
+  client_app:
+    mode: development
+    resources:
+      apps:
+        trade_risk_app:
+          name: "trade-risk-manifest"
+          description: "Generates synthetic shipment manifests and scores them on the remote endpoint."
+          source_code_path: ./app
+          resources:
+            - name: azure_token
+              secret:
+                scope: trade_risk
+                key: azure_token
+                permission: READ
