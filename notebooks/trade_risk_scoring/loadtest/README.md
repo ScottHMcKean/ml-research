@@ -5,8 +5,8 @@ your machine and keeps the same wire path: synthetic XML manifest -> parse ->
 keys + raw inputs -> `trade_risk_scorer`. The endpoint joins the online features.
 
 ```bash
-uv run loadtest.py --profile azure_trade --steps 1,5,11,20 --duration 30   # TPS ramp
-uv run loadtest.py --profile azure_trade --batch 500 --steps 1 --duration 15  # batch-style
+uv run loadtest.py --profile <profile> --catalog <catalog> --steps 1,5,11,20 --duration 30   # TPS ramp
+uv run loadtest.py --profile <profile> --catalog <catalog> --batch 500 --steps 1 --duration 15  # batch-style
 ```
 
 - Open-loop: requests fire at the target TPS whatever the response time.
@@ -30,5 +30,10 @@ uv run loadtest.py --profile azure_trade --batch 500 --steps 1 --duration 15  # 
 Model v6 test metrics: AUC 0.743, AUPRC 0.460 (fraud base rate 21.6%). v5, trained with
 label leakage, scored AUC 0.640.
 
-Latency is client-measured and includes the network round trip and the online feature lookup.
+Latency is client-measured: it includes the network round trip, TLS, the online
+feature lookup and scoring. These results came from a laptop near the endpoint's region.
+The tester prints the TCP connect time first so you can read a run correctly. For
+example, a later run from a client with a 360 ms round trip measured P50 394 ms at 1 TPS,
+which is that round trip plus the same small server time. Run it from inside your
+network to measure what your callers will see.
 The slides are in `../deck/index.html`.

@@ -14,9 +14,9 @@ fast responses come back, so queueing shows up as latency, not as lower load.
 Auth comes from your Databricks CLI profile (OAuth); no token is stored.
 
 Examples:
-  uv run loadtest.py --profile azure_trade --warmup 20 --steps 1,5,11,20 --duration 30
-  uv run loadtest.py --profile azure_trade --steps 11 --duration 60 --batch 1
-  uv run loadtest.py --profile azure_trade --steps 1 --duration 10 --batch 500   # batch-ish
+  uv run loadtest.py --profile <profile> --catalog <catalog> --warmup 20 --steps 1,5,11,20 --duration 30
+  uv run loadtest.py --profile <profile> --catalog <catalog> --steps 11 --duration 60 --batch 1
+  uv run loadtest.py --profile <profile> --catalog <catalog> --steps 1 --duration 10 --batch 500   # batch-ish
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ import argparse
 import asyncio
 import csv
 import random
+import socket
 import statistics
 import sys
 import time
@@ -90,6 +91,19 @@ def _to_xml(decls: list[dict]) -> str:
         for f in FIELDS:
             ET.SubElement(e, f).text = str(d.get(f, ""))
     return ET.tostring(root, encoding="unicode")
+
+
+def tcp_rtt_ms(host: str, port: int = 443, tries: int = 5) -> float:
+    """Median TCP connect time to the workspace: about one network round trip.
+
+    Client-measured latency includes this, so report it with every run.
+    """
+    samples = []
+    for _ in range(tries):
+        t0 = time.perf_counter()
+        with socket.create_connection((host, port), timeout=10):
+            samples.append((time.perf_counter() - t0) * 1000)
+    return statistics.median(samples)
 
 
 def pct(xs: list[float], p: float) -> float:
@@ -169,8 +183,10 @@ async def main():
     ap.add_argument("--timeout", type=float, default=60)
     ap.add_argument("--slo-ms", type=float, default=2000, help="P95 target to check against")
     ap.add_argument("--out", default="loadtest_results.csv")
-    ap.add_argument("--table", default="shm_skunkworks_azure_can.trade_risk.declarations",
-                    help="UC table to sample real entity keys from")
+    ap.add_argument("--catalog", default="main", help="catalog used by the pipeline")
+    ap.add_argument("--schema", default="trade_risk", help="schema used by the pipeline")
+    ap.add_argument("--table", default=None,
+                    help="UC table to sample real entity keys from (default <catalog>.<schema>.declarations)")
     ap.add_argument("--warehouse-id", default=None)
     ap.add_argument("--pool", type=int, default=2000, help="real rows to sample keys from")
     ap.add_argument("--unseen-frac", type=float, default=0.0,
@@ -181,10 +197,15 @@ async def main():
     global UNSEEN_FRAC
     UNSEEN_FRAC = a.unseen_frac
     auth = Auth(a.profile)
+    a.table = a.table or f"{a.catalog}.{a.schema}.declarations"
     if not a.synthetic_only:
         print(f"Sampling {a.pool} real entities from {a.table}...")
         load_key_pool(auth.w, a.table, a.warehouse_id, a.pool)
     url = f"{auth.host}/serving-endpoints/{a.endpoint}/invocations"
+    host = auth.host.split("://", 1)[-1].split("/", 1)[0]
+    rtt = tcp_rtt_ms(host)
+    print(f"Network: TCP connect to {host} median {rtt:.0f} ms (about one round trip; "
+          f"client latency includes it)")
     limits = httpx.Limits(max_connections=200, max_keepalive_connections=100)
     results: list[dict] = []
 

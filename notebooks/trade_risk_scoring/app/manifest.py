@@ -71,8 +71,9 @@ def generate_manifest(count: int) -> tuple[str, list[dict]]:
     """Return (xml_payload, declarations)."""
     declarations = [_declaration(i) for i in range(count)]
     root = ET.Element("manifest")
-    root.set("id", dt.datetime.utcnow().strftime("MF%Y%m%d%H%M%S"))
-    root.set("generated", dt.datetime.utcnow().isoformat() + "Z")
+    now = dt.datetime.now(dt.timezone.utc)
+    root.set("id", now.strftime("MF%Y%m%d%H%M%S"))
+    root.set("generated", now.isoformat())
     root.set("count", str(count))
     for d in declarations:
         decl = ET.SubElement(root, "declaration")

@@ -28,8 +28,11 @@
 from pyspark.sql import functions as F
 from databricks.feature_engineering import FeatureEngineeringClient
 
-CATALOG = "shm_skunkworks_azure_can"
-SCHEMA = "trade_risk"
+# Configuration: set by the bundle's job parameters, or edit the widgets.
+dbutils.widgets.text("catalog", "main")
+dbutils.widgets.text("schema", "trade_risk")
+CATALOG = dbutils.widgets.get("catalog")
+SCHEMA = dbutils.widgets.get("schema")
 SRC = f"{CATALOG}.{SCHEMA}.declarations"
 
 FT_IMPORTER = f"{CATALOG}.{SCHEMA}.importer_features"
@@ -106,7 +109,11 @@ RETURNS DOUBLE
 LANGUAGE PYTHON
 COMMENT 'On-demand: declared item price per kg (price-anomaly signal).'
 AS $$
-return float((item_price or 0.0) / max(net_mass or 0.001, 0.001))
+import math
+def _num(x, default):
+    # Online serving passes missing values as NaN, offline as None.
+    return default if x is None or (isinstance(x, float) and math.isnan(x)) else float(x)
+return _num(item_price, 0.0) / max(_num(net_mass, 0.001), 0.001)
 $$
 """)
 print(f"created {ODF_PRICE_PER_KG}")

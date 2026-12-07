@@ -26,9 +26,13 @@ from trade_risk.schema import (
     xml_to_declarations,
 )
 
-CATALOG = "shm_skunkworks_azure_can"
-SCHEMA = "trade_risk"
-ENDPOINT_NAME = "trade_risk_scorer"
+# Configuration: set by the bundle's job parameters, or edit the widgets.
+dbutils.widgets.text("catalog", "main")
+dbutils.widgets.text("schema", "trade_risk")
+dbutils.widgets.text("endpoint_name", "trade_risk_scorer")
+CATALOG = dbutils.widgets.get("catalog")
+SCHEMA = dbutils.widgets.get("schema")
+ENDPOINT_NAME = dbutils.widgets.get("endpoint_name")
 RUN_SIZE = 30_000
 CHUNK = 500  # declarations per manifest call
 FLAG_THRESHOLD = 0.5

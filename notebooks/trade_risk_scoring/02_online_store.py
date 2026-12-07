@@ -20,9 +20,13 @@ import time
 
 from databricks.feature_engineering import FeatureEngineeringClient
 
-CATALOG = "shm_skunkworks_azure_can"
-SCHEMA = "trade_risk"
-ONLINE_STORE = "trade-risk-online"
+# Configuration: set by the bundle's job parameters, or edit the widgets.
+dbutils.widgets.text("catalog", "main")
+dbutils.widgets.text("schema", "trade_risk")
+dbutils.widgets.text("online_store", "trade-risk-online")
+CATALOG = dbutils.widgets.get("catalog")
+SCHEMA = dbutils.widgets.get("schema")
+ONLINE_STORE = dbutils.widgets.get("online_store")
 CAPACITY = "CU_1"  # smallest; raise for higher QPS
 
 FEATURE_TABLES = [
@@ -63,22 +67,67 @@ while True:
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ## Publish each feature table
-# MAGIC TRIGGERED refresh — these aggregates are recomputed on a schedule, not live.
+# MAGIC ## Publish, then sync
+# MAGIC `TRIGGERED` online tables do not follow the source on their own: each sync is
+# MAGIC an explicit pipeline update. The first `publish_table` call creates the online
+# MAGIC table and runs the initial sync. On later runs the table already exists, so
+# MAGIC this triggers its sync pipeline to pick up the merged aggregates from
+# MAGIC `01_feature_aggregation`, and waits for every sync to finish so serving never
+# MAGIC reads stale features. Use `CONTINUOUS` instead if features change constantly.
 
 # COMMAND ----------
 
-for source in FEATURE_TABLES:
-    online_name = f"{source}_online"
+from databricks.sdk import WorkspaceClient
+
+w = WorkspaceClient()
+
+
+def publish(source: str, online_name: str) -> str:
+    """Publish (idempotent) and return the online table's sync pipeline id."""
     try:
-        fe.publish_table(
+        return fe.publish_table(
             online_store=store,
             source_table_name=source,
             online_table_name=online_name,
             publish_mode="TRIGGERED",
-        )
-        print(f"published {source} -> {online_name}")
-    except Exception as e:  # re-runs: the online table already exists
-        if "already exists" not in str(e).lower():
+        ).pipeline_id
+    except Exception as e:  # older clients raise on an existing online table
+        if "already exist" not in str(e).lower():
             raise
-        print(f"{online_name} already published; skipping")
+    return w.database.get_synced_database_table(name=online_name).data_synchronization_status.pipeline_id
+
+
+def start_sync(pipeline_id: str) -> str:
+    """Start a sync update and return its id; join the running one if busy."""
+    try:
+        return w.pipelines.start_update(pipeline_id=pipeline_id).update_id
+    except Exception as e:
+        msg = str(e).lower()
+        if "already" not in msg and "active update" not in msg:
+            raise
+        return w.pipelines.get(pipeline_id=pipeline_id).latest_updates[0].update_id
+
+
+def wait_for(pipeline_id: str, update_id: str, timeout_s: int = 1800) -> str:
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        state = w.pipelines.get_update(pipeline_id=pipeline_id, update_id=update_id).update.state
+        state = str(getattr(state, "value", state))
+        if state in ("COMPLETED", "FAILED", "CANCELED"):
+            return state
+        time.sleep(20)
+    raise TimeoutError(f"sync {update_id} on pipeline {pipeline_id} did not finish in {timeout_s}s")
+
+
+syncs = {}
+for source in FEATURE_TABLES:
+    online_name = f"{source}_online"
+    pipeline_id = publish(source, online_name)
+    syncs[online_name] = (pipeline_id, start_sync(pipeline_id))
+    print(f"syncing {source} -> {online_name} (pipeline {pipeline_id})")
+
+for online_name, (pipeline_id, update_id) in syncs.items():
+    state = wait_for(pipeline_id, update_id)
+    print(f"{online_name}: sync {state}")
+    if state != "COMPLETED":
+        raise RuntimeError(f"sync for {online_name} ended {state}")

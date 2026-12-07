@@ -16,7 +16,9 @@
 
 # COMMAND ----------
 
+import cloudpickle
 import mlflow
+import pandas as pd
 import xgboost as xgb
 from sklearn.metrics import average_precision_score, roc_auc_score
 from databricks.feature_engineering import (
@@ -25,8 +27,18 @@ from databricks.feature_engineering import (
     FeatureLookup,
 )
 
-CATALOG = "shm_skunkworks_azure_can"
-SCHEMA = "trade_risk"
+import trade_risk.model
+from trade_risk.model import TradeRiskModel, to_feature_frame
+
+# Pickle the wrapper by value so the serving container does not need the
+# trade_risk package installed.
+cloudpickle.register_pickle_by_value(trade_risk.model)
+
+# Configuration: set by the bundle's job parameters, or edit the widgets.
+dbutils.widgets.text("catalog", "main")
+dbutils.widgets.text("schema", "trade_risk")
+CATALOG = dbutils.widgets.get("catalog")
+SCHEMA = dbutils.widgets.get("schema")
 SRC = f"{CATALOG}.{SCHEMA}.declarations"
 MODEL_NAME = f"{CATALOG}.{SCHEMA}.trade_risk_xgboost"
 ODF_PRICE_PER_KG = f"{CATALOG}.{SCHEMA}.odf_price_per_kg"
@@ -95,28 +107,13 @@ def make_training_set(spine):
 training_sets = {name: make_training_set(s) for name, s in SPINES.items()}
 frames = {name: ts.load_df().toPandas() for name, ts in training_sets.items()}
 feature_cols = sorted(c for c in frames["fit"].columns if c != LABEL)
-for df in frames.values():
-    df[feature_cols] = df[feature_cols].astype("float64")  # same cast as serving
+for name, df in frames.items():
+    # Same cast the serving wrapper applies, so training and serving match.
+    frames[name] = pd.concat([to_feature_frame(df, feature_cols), df[[LABEL]]], axis=1)
 train, valid, test = frames["fit"], frames["early_stop"], frames["test"]
 training_set = training_sets["fit"]  # carries the lookup metadata for fe.log_model
 print({k: len(v) for k, v in frames.items()})
 print("features:", feature_cols)
-
-# COMMAND ----------
-
-class TradeRiskModel(mlflow.pyfunc.PythonModel):
-    """Float-cast features in a fixed order, return P(fraud)."""
-
-    def __init__(self, booster, feature_cols):
-        self.booster = booster
-        self.feature_cols = list(feature_cols)
-
-    def predict(self, context, model_input, params=None):
-        import pandas as pd
-        X = (model_input.reindex(columns=self.feature_cols)
-             .apply(pd.to_numeric, errors="coerce").astype("float64"))
-        return self.booster.predict_proba(X)[:, 1]
-
 
 # COMMAND ----------
 
@@ -129,7 +126,7 @@ params = dict(
     early_stopping_rounds=50,
 )
 
-mlflow.set_experiment(f"/Shared/{SCHEMA}_xgboost")
+mlflow.set_experiment(f"/Shared/{SCHEMA}_xgboost")  # change if /Shared is not writable
 with mlflow.start_run(run_name="trade_risk_xgboost"):
     model = xgb.XGBClassifier(**params)
     model.fit(train[feature_cols], train[LABEL],

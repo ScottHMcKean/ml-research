@@ -206,11 +206,11 @@
         </ul>
         <div class="code-card" style="flex:1.2;">
           <span class="cmt"># TPS ramp, 30 s per step</span><br>
-          uv run loadtest.py <span class="kw">--profile</span> azure<br>
+          uv run loadtest.py <span class="kw">--profile</span> &lt;p&gt; <span class="kw">--catalog</span> &lt;c&gt;<br>
           &nbsp;&nbsp;<span class="kw">--steps</span> <span class="acc">1,5,11,20</span> <span class="kw">--duration</span> 30<br>
           <br>
           <span class="cmt"># batch style, 500 per request</span><br>
-          uv run loadtest.py <span class="kw">--profile</span> azure<br>
+          uv run loadtest.py <span class="kw">--profile</span> &lt;p&gt; <span class="kw">--catalog</span> &lt;c&gt;<br>
           &nbsp;&nbsp;<span class="kw">--batch</span> <span class="acc">500</span> <span class="kw">--steps</span> 1
         </div>
       </div>
@@ -219,7 +219,7 @@
 
   <section data-pattern="comparison-table" data-label="Results">
     <div class="slide">
-      <div class="action-kicker">Results, model v6, 20% new entities</div>
+      <div class="action-kicker">Results, client near the endpoint region, 20% new entities</div>
       <div class="action-title" style="margin-top:8px;">Latency stays flat from 1 to 20 TPS</div>
       <div class="action-rule"></div>
       <table class="dv-table">

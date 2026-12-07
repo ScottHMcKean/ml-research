@@ -10,10 +10,10 @@ command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
 
 env:
   - name: AZURE_HOST
-    value: "https://adb-7405606502924682.2.azuredatabricks.net"
+    value: "https://<scoring-workspace-host>"  # the workspace that serves the endpoint
   - name: AZURE_ENDPOINT
     value: "trade_risk_scorer"
   - name: AZURE_TOKEN
-    valueFrom: "azure_token"  # app secret resource; see resources/trade_risk_scoring_app.yml
+    valueFrom: "azure_token"  # app secret resource; see targets.client_app in databricks.yml
   - name: REQUEST_TIMEOUT_S
     value: "300"

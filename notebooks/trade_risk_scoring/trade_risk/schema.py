@@ -57,8 +57,9 @@ def declaration_to_record(d: dict) -> dict:
 # ---------------------------------------------------------------------------
 def declarations_to_xml(declarations: list[dict], manifest_id: str | None = None) -> str:
     root = ET.Element("manifest")
-    root.set("id", manifest_id or _dt.datetime.utcnow().strftime("MF%Y%m%d%H%M%S"))
-    root.set("generated", _dt.datetime.utcnow().isoformat() + "Z")
+    now = _dt.datetime.now(_dt.timezone.utc)
+    root.set("id", manifest_id or now.strftime("MF%Y%m%d%H%M%S"))
+    root.set("generated", now.isoformat())
     root.set("count", str(len(declarations)))
     for d in declarations:
         decl = ET.SubElement(root, "declaration")

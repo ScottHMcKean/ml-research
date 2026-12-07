@@ -17,10 +17,18 @@ from databricks.sdk import WorkspaceClient
 from databricks.sdk.service.serving import EndpointCoreConfigInput, ServedEntityInput
 from mlflow.tracking import MlflowClient
 
-CATALOG = "shm_skunkworks_azure_can"
-SCHEMA = "trade_risk"
+# Configuration: set by the bundle's job parameters, or edit the widgets.
+dbutils.widgets.text("catalog", "main")
+dbutils.widgets.text("schema", "trade_risk")
+dbutils.widgets.text("endpoint_name", "trade_risk_scorer")
+dbutils.widgets.text("workload_size", "Small")
+dbutils.widgets.text("scale_to_zero", "true")
+CATALOG = dbutils.widgets.get("catalog")
+SCHEMA = dbutils.widgets.get("schema")
+ENDPOINT_NAME = dbutils.widgets.get("endpoint_name")
+WORKLOAD_SIZE = dbutils.widgets.get("workload_size")
+SCALE_TO_ZERO = dbutils.widgets.get("scale_to_zero").lower() == "true"
 MODEL_NAME = f"{CATALOG}.{SCHEMA}.trade_risk_xgboost"
-ENDPOINT_NAME = "trade_risk_scorer"
 
 w = WorkspaceClient()
 champion = MlflowClient(registry_uri="databricks-uc").get_model_version_by_alias(MODEL_NAME, "champion")
@@ -36,8 +44,8 @@ print(f"Serving {MODEL_NAME} v{champion.version}")
 served = ServedEntityInput(
     entity_name=MODEL_NAME,
     entity_version=champion.version,
-    workload_size="Small",
-    scale_to_zero_enabled=True,
+    workload_size=WORKLOAD_SIZE,
+    scale_to_zero_enabled=SCALE_TO_ZERO,
 )
 config = EndpointCoreConfigInput(name=ENDPOINT_NAME, served_entities=[served])
 

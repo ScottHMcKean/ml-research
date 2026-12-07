@@ -19,8 +19,11 @@ import pandas as pd
 
 from trade_risk.schema import RAW_COLUMNS
 
-CATALOG = "shm_skunkworks_azure_can"
-SCHEMA = "trade_risk"
+# Configuration: set by the bundle's job parameters, or edit the widgets.
+dbutils.widgets.text("catalog", "main")
+dbutils.widgets.text("schema", "trade_risk")
+CATALOG = dbutils.widgets.get("catalog")
+SCHEMA = dbutils.widgets.get("schema")
 TABLE = f"{CATALOG}.{SCHEMA}.declarations"
 
 # The `en` branch ships train/valid/test splits as raw CSVs.
@@ -35,9 +38,8 @@ SPLITS = {
 
 # MAGIC %md
 # MAGIC ## Ensure the schema exists
-# MAGIC Uses the workspace catalog `shm_skunkworks_azure_can` (creating a new
-# MAGIC top-level catalog needs Default Storage via the UI on this metastore). The
-# MAGIC `trade_risk` schema is created ahead of time; this is a no-op if present.
+# MAGIC The catalog must already exist and you need `USE CATALOG` and `CREATE SCHEMA`
+# MAGIC on it. The schema is created if missing.
 
 # COMMAND ----------
 

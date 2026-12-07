@@ -1,35 +1,57 @@
-# Trade Risk Scoring bundle, separate from the repo-root bundle so each target
-# deploys only its own resources: Azure gets the pipeline, AWS gets the app.
+# Trade Risk Scoring bundle.
 #
+# Deploy the scoring pipeline to the workspace that holds your data:
 #   cd notebooks/trade_risk_scoring
-#   databricks auth login --host https://adb-7405606502924682.2.azuredatabricks.net --profile azure_trade
-#   databricks bundle deploy -t azure_trade
-#   databricks bundle run trade_risk_pipeline -t azure_trade
+#   databricks bundle deploy  -t scoring --profile <profile> --var catalog=<catalog>
+#   databricks bundle run trade_risk_pipeline -t scoring --profile <profile> --var catalog=<catalog>
 #
-# Optional cross-cloud app (AWS). It needs a bearer token for the Azure workspace
-# with CAN_QUERY on `trade_risk_scorer`, stored as secret trade_risk/azure_token
-# on the AWS workspace and bound below as the `azure_token` app resource
-# (app.yaml reads it via valueFrom). Create the secret before deploying:
-#   databricks secrets create-scope trade_risk --profile skunkworks_aws
-#   databricks secrets put-secret trade_risk azure_token --profile skunkworks_aws
-#   databricks bundle deploy -t skunkworks_aws
-# The laptop load tester (loadtest/) replaces this app when cross-cloud
-# networking is blocked.
+# Optional client app (a second workspace that calls the endpoint over HTTPS):
+#   1. Set AZURE_HOST in app/app.yaml to the scoring workspace URL.
+#   2. On the client workspace, store a token with CAN_QUERY on the endpoint:
+#        databricks secrets create-scope trade_risk --profile <client-profile>
+#        databricks secrets put-secret trade_risk azure_token --profile <client-profile>
+#   3. databricks bundle deploy -t client_app --profile <client-profile>
+# The laptop load tester (loadtest/) does the same job without a second workspace.
 bundle:
   name: trade-risk-scoring
 
+variables:
+  catalog:
+    description: Existing Unity Catalog catalog to write into.
+    default: main
+  schema:
+    description: Schema for tables, feature tables, the UDF and the model.
+    default: trade_risk
+  endpoint_name:
+    description: Model Serving endpoint name.
+    default: trade_risk_scorer
+  online_store:
+    description: Name of the Lakebase-backed online feature store.
+    default: trade-risk-online
+  workload_size:
+    description: Serving workload size (Small, Medium, Large).
+    default: Small
+  scale_to_zero:
+    description: Scale the endpoint to zero when idle ("true" or "false").
+    default: "true"
+
 targets:
-  azure_trade:
+  scoring:
     default: true
     mode: development
-    workspace:
-      host: https://adb-7405606502924682.2.azuredatabricks.net
-      profile: azure_trade
     resources:
       jobs:
         trade_risk_pipeline:
-          name: "[${bundle.target}] Trade Risk: data, train and deploy"
+          name: "Trade Risk: data, train and deploy"
           # Serverless compute; each notebook installs its own extra libs.
+          # Job parameters reach every task as notebook widgets.
+          parameters:
+            - { name: catalog, default: "${var.catalog}" }
+            - { name: schema, default: "${var.schema}" }
+            - { name: endpoint_name, default: "${var.endpoint_name}" }
+            - { name: online_store, default: "${var.online_store}" }
+            - { name: workload_size, default: "${var.workload_size}" }
+            - { name: scale_to_zero, default: "${var.scale_to_zero}" }
           tasks:
             - task_key: data_prep
               notebook_task: { notebook_path: ./00_data_prep.py }
@@ -49,16 +71,13 @@ targets:
               depends_on: [{ task_key: deploy_serving }]
               notebook_task: { notebook_path: ./05_batch_inference.py }
 
-  skunkworks_aws:
+  client_app:
     mode: development
-    workspace:
-      host: https://fevm-shm-skunkworks-aws.cloud.databricks.com
-      profile: skunkworks_aws
     resources:
       apps:
         trade_risk_app:
           name: "trade-risk-manifest"
-          description: "Generates synthetic shipment manifests and scores them on the Azure endpoint."
+          description: "Generates synthetic shipment manifests and scores them on the remote endpoint."
           source_code_path: ./app
           resources:
             - name: azure_token
