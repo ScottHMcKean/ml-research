@@ -11,7 +11,7 @@
 
 # COMMAND ----------
 
-# MAGIC %pip install --quiet databricks-feature-engineering
+# MAGIC %pip install --quiet -r requirements.txt
 # MAGIC %restart_python
 
 # COMMAND ----------

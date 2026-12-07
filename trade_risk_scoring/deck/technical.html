@@ -138,7 +138,7 @@
       <div class="rows" style="margin-top:48px;">
         <div class="r"><span class="rn">01</span><span class="rt">The request path, from manifest to probability</span></div>
         <div class="r"><span class="rn">02</span><span class="rt">Features, the online store and on-demand compute</span></div>
-        <div class="r"><span class="rn">03</span><span class="rt">Training without label leakage, and serving new entities</span></div>
+        <div class="r"><span class="rn">03</span><span class="rt">Training, promotion with approval, and serving new entities</span></div>
         <div class="r"><span class="rn">04</span><span class="rt">Load test method and results</span></div>
         <div class="r"><span class="rn">05</span><span class="rt">Running it in your workspace and going to production</span></div>
       </div>
@@ -278,13 +278,26 @@
       <div style="display:flex;gap:56px;margin-top:40px;align-items:flex-start;">
         <ul class="bullets" style="flex:1;">
           <li>The endpoint's service principal needs SELECT on the online tables</li>
-          <li>Each run registers a version and moves the champion alias to it</li>
-          <li>The endpoint updates in place to the champion version</li>
+          <li>The endpoint serves the version with the champion alias</li>
+          <li>An inference table keeps every request and response in Unity Catalog</li>
           <li>Small serves 4 concurrent requests, about 25 TPS at 140 ms</li>
         </ul>
         <img src="assets/brand/illustration-nodal-05.svg" style="width:280px;height:auto;" alt="">
       </div>
       <div class="footer"><span>Databricks</span><span></span></div>
+    </div>
+  </section>
+  <section data-pattern="four-step" data-label="Lifecycle">
+    <div class="slide">
+      <div class="action-kicker">MLOps lifecycle</div>
+      <div class="action-title" style="margin-top:8px;">A new model reaches production only after evaluation and approval</div>
+      <div class="action-rule"></div>
+      <div class="stepflow">
+        <div class="step"><div class="sn">1</div><div class="sh">Challenger</div><div class="sd">Each training run registers a version in Unity Catalog with the challenger alias.</div></div>
+        <div class="step"><div class="sn">2</div><div class="sh">Evaluate</div><div class="sd">The deployment job scores challenger and champion on the same test data and applies the rules.</div></div>
+        <div class="step"><div class="sn">3</div><div class="sh">Approve</div><div class="sd">The Approval_Check task stops until a reviewer clicks Approve on the model version.</div></div>
+        <div class="step"><div class="sn">4</div><div class="sh">Champion</div><div class="sd">The alias moves, the endpoint updates, and the old champion is kept for rollback.</div></div>
+      </div>
     </div>
   </section>
   <section data-pattern="section-divider" data-label="Load test">
@@ -347,12 +360,12 @@
   <section data-pattern="four-step" data-label="Run it">
     <div class="slide">
       <div class="action-kicker">Run it yourself</div>
-      <div class="action-title" style="margin-top:8px;">Four commands take it from clone to measured endpoint</div>
+      <div class="action-title" style="margin-top:8px;">Four steps take it from clone to a measured endpoint</div>
       <div class="action-rule"></div>
       <div class="stepflow">
         <div class="step"><div class="sn">1</div><div class="sh">Authenticate</div><div class="sd">databricks auth login with a profile for your workspace.</div></div>
-        <div class="step"><div class="sn">2</div><div class="sh">Deploy</div><div class="sd">databricks bundle deploy with your catalog as a variable.</div></div>
-        <div class="step"><div class="sn">3</div><div class="sh">Run</div><div class="sd">databricks bundle run trade_risk_pipeline builds all six stages.</div></div>
+        <div class="step"><div class="sn">2</div><div class="sh">Deploy</div><div class="sd">databricks bundle deploy to dev, stg or prod with your catalog.</div></div>
+        <div class="step"><div class="sn">3</div><div class="sh">Train and approve</div><div class="sd">Run trade_risk_training, then approve the new version to deploy it.</div></div>
         <div class="step"><div class="sn">4</div><div class="sh">Verify</div><div class="sd">Run pytest for unit and live checks, then the load tester.</div></div>
       </div>
     </div>

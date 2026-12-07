@@ -14,6 +14,6 @@ env:
   - name: AZURE_ENDPOINT
     value: "trade_risk_scorer"
   - name: AZURE_TOKEN
-    valueFrom: "azure_token"  # app secret resource; see targets.client_app in databricks.yml
+    valueFrom: "azure_token"  # app secret resource; see databricks.yml in this folder
   - name: REQUEST_TIMEOUT_S
     value: "300"

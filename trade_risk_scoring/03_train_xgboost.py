@@ -1,7 +1,7 @@
 # Databricks notebook source
 
 # MAGIC %md
-# MAGIC # Trade Risk Scoring — Train the Tree Model
+# MAGIC # Trade Risk Scoring: train and register a challenger
 # MAGIC Builds a training set from the feature tables with `FeatureLookup` (joined by
 # MAGIC entity key) plus the on-demand `price_per_kg` `FeatureFunction`, trains an
 # MAGIC **XGBoost** classifier on `fraud`, and logs it with `fe.log_model(...)` so the
@@ -11,7 +11,7 @@
 
 # COMMAND ----------
 
-# MAGIC %pip install --quiet databricks-feature-engineering "xgboost>=2.0"
+# MAGIC %pip install --quiet -r requirements.txt
 # MAGIC %restart_python
 
 # COMMAND ----------
@@ -37,8 +37,10 @@ cloudpickle.register_pickle_by_value(trade_risk.model)
 # Configuration: set by the bundle's job parameters, or edit the widgets.
 dbutils.widgets.text("catalog", "main")
 dbutils.widgets.text("schema", "trade_risk")
+dbutils.widgets.text("deployment_job_id", "")
 CATALOG = dbutils.widgets.get("catalog")
 SCHEMA = dbutils.widgets.get("schema")
+DEPLOYMENT_JOB_ID = dbutils.widgets.get("deployment_job_id")
 SRC = f"{CATALOG}.{SCHEMA}.declarations"
 MODEL_NAME = f"{CATALOG}.{SCHEMA}.trade_risk_xgboost"
 ODF_PRICE_PER_KG = f"{CATALOG}.{SCHEMA}.odf_price_per_kg"
@@ -126,6 +128,19 @@ params = dict(
     early_stopping_rounds=50,
 )
 
+# Link the registered model to its MLflow 3 deployment job before the new version
+# exists, so the new version starts the job: evaluation, approval, deployment.
+from mlflow.exceptions import RestException
+from mlflow.tracking import MlflowClient
+
+client = MlflowClient(registry_uri="databricks-uc")
+if DEPLOYMENT_JOB_ID:
+    try:
+        client.update_registered_model(MODEL_NAME, deployment_job_id=DEPLOYMENT_JOB_ID)
+    except RestException:
+        client.create_registered_model(MODEL_NAME, deployment_job_id=DEPLOYMENT_JOB_ID)
+    print(f"{MODEL_NAME} -> deployment job {DEPLOYMENT_JOB_ID}")
+
 mlflow.set_experiment(f"/Shared/{SCHEMA}_xgboost")  # change if /Shared is not writable
 with mlflow.start_run(run_name="trade_risk_xgboost"):
     model = xgb.XGBClassifier(**params)
@@ -159,9 +174,15 @@ with mlflow.start_run(run_name="trade_risk_xgboost"):
 
 # COMMAND ----------
 
-from mlflow.tracking import MlflowClient
+# MAGIC %md
+# MAGIC ## Mark the new version as the challenger
+# MAGIC Each training run produces a challenger. Only the deployment job moves the
+# MAGIC `champion` alias, after evaluation and human approval.
 
-client = MlflowClient(registry_uri="databricks-uc")
+# COMMAND ----------
+
 latest = max(int(v.version) for v in client.search_model_versions(f"name='{MODEL_NAME}'"))
-client.set_registered_model_alias(MODEL_NAME, "champion", latest)
-print(f"{MODEL_NAME} v{latest} -> champion")
+client.set_registered_model_alias(MODEL_NAME, "challenger", latest)
+for k, v in metrics.items():
+    client.set_model_version_tag(MODEL_NAME, str(latest), f"train_{k}", f"{v:.4f}")
+print(f"{MODEL_NAME} v{latest} -> challenger {metrics}")

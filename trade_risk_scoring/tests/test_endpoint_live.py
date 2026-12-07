@@ -1,7 +1,8 @@
 """Optional live checks against a deployed endpoint.
 
-Skipped unless TRADE_RISK_PROFILE is set, for example:
-  TRADE_RISK_PROFILE=<profile> TRADE_RISK_ENDPOINT=trade_risk_scorer pytest tests -m live
+Skipped unless TRADE_RISK_PROFILE or TRADE_RISK_LIVE is set:
+  TRADE_RISK_PROFILE=<profile> TRADE_RISK_ENDPOINT=trade_risk_scorer_dev pytest -m live
+  TRADE_RISK_LIVE=1 pytest -m live   # CI: auth from DATABRICKS_HOST/CLIENT_ID/CLIENT_SECRET
 """
 
 import os
@@ -11,16 +12,23 @@ import pytest
 
 pytestmark = pytest.mark.live
 PROFILE = os.environ.get("TRADE_RISK_PROFILE")
+LIVE = PROFILE or os.environ.get("TRADE_RISK_LIVE")
 ENDPOINT = os.environ.get("TRADE_RISK_ENDPOINT", "trade_risk_scorer")
 
 
 @pytest.fixture(scope="module")
 def call():
-    if not PROFILE:
-        pytest.skip("set TRADE_RISK_PROFILE to run live endpoint tests")
+    if not LIVE:
+        pytest.skip("set TRADE_RISK_PROFILE or TRADE_RISK_LIVE to run live endpoint tests")
     from databricks.sdk import WorkspaceClient
 
-    w = WorkspaceClient(profile=PROFILE)
+    w = WorkspaceClient(profile=PROFILE) if PROFILE else WorkspaceClient()
+    from databricks.sdk.errors import NotFound, ResourceDoesNotExist
+
+    try:
+        w.serving_endpoints.get(ENDPOINT)
+    except (NotFound, ResourceDoesNotExist):
+        pytest.skip(f"endpoint {ENDPOINT} does not exist yet (no approved deployment)")
     url = f"{w.config.host.rstrip('/')}/serving-endpoints/{ENDPOINT}/invocations"
 
     def _call(records):

@@ -1,0 +1,26 @@
+# Optional client app: a second workspace that calls the scoring endpoint over HTTPS.
+#   1. Set AZURE_HOST in app.yaml to the scoring workspace URL.
+#   2. On the client workspace, store a token with CAN_QUERY on the endpoint:
+#        databricks secrets create-scope trade_risk --profile <client-profile>
+#        databricks secrets put-secret trade_risk azure_token --profile <client-profile>
+#   3. cd trade_risk_scoring/app && databricks bundle deploy --profile <client-profile>
+bundle:
+  name: trade-risk-client-app
+
+targets:
+  dev:
+    default: true
+    mode: development
+
+resources:
+  apps:
+    trade_risk_app:
+      name: "trade-risk-manifest"
+      description: "Generates synthetic shipment manifests and scores them on the remote endpoint."
+      source_code_path: .
+      resources:
+        - name: azure_token
+          secret:
+            scope: trade_risk
+            key: azure_token
+            permission: READ
