@@ -10,8 +10,9 @@ computes an on-demand feature, and returns P(fraud) from an XGBoost model.
   Latency is client-measured from a laptop near the endpoint's region, so it
   includes the network round trip.
 - **Model:** test AUC 0.743, AUPRC 0.460 against a 21.6% fraud base rate.
-- **Slides:** `deck/technical.html` (how it works, for engineers) and
-  `deck/index.html` (summary and results).
+- **Slides:** run `python3 deck/build_standalone.py` to write two standalone files you
+  can email or open offline: `deck/dist/trade_risk_technical.html` (how it works, for
+  engineers) and `deck/dist/trade_risk_summary.html` (summary and results).
 
 The data is the public, synthetic **Customs Import Declaration Dataset**
 ([GitHub](https://github.com/Seondong/Customs-Declaration-Datasets), MIT, generated
@@ -75,7 +76,7 @@ aggregates, so the model learns the new-entity case.
 | `loadtest/` | Open-loop load tester that runs on your machine against the endpoint |
 | `app/` | Optional FastAPI client app for a second workspace |
 | `tests/` | Unit tests, plus optional live endpoint tests |
-| `deck/` | HTML slides; open in Chrome, Cmd/Ctrl+P to save a PDF |
+| `deck/` | Slide sources (`index.html`, `technical.html`) and single-file builds in `deck/dist/` (`python3 deck/build_standalone.py`); open in Chrome, Cmd/Ctrl+P for a PDF |
 | `databricks.yml` | Bundle: the pipeline job (`scoring`) and the optional app (`client_app`) |
 
 ## Prerequisites
