@@ -20,7 +20,10 @@ resources:
               max_regression: "${var.max_regression}"
         - task_key: Approval_Check
           depends_on: [{ task_key: evaluation }]
+          # No retries: max_retries covers classic retries; serverless also retries
+          # failed tasks unless auto-optimization is off.
           max_retries: 0
+          disable_auto_optimization: true
           notebook_task: { notebook_path: ../05_approval.py }
         - task_key: deployment
           depends_on: [{ task_key: Approval_Check }]

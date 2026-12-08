@@ -37,6 +37,11 @@ dbutils.widgets.text("scale_to_zero", "true")
 
 MODEL_NAME = dbutils.widgets.get("model_name")
 VERSION = dbutils.widgets.get("model_version")
+if not MODEL_NAME or not VERSION:
+    raise ValueError(
+        "model_name and model_version are empty. A new model version sets them. "
+        "For a manual run or a repair, pass both as job parameters."
+    )
 ENDPOINT_NAME = dbutils.widgets.get("endpoint_name")
 WORKLOAD_SIZE = dbutils.widgets.get("workload_size")
 SCALE_TO_ZERO = dbutils.widgets.get("scale_to_zero").lower() == "true"

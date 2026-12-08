@@ -37,6 +37,7 @@ def test_deployment_job_follows_the_mlflow_contract(jobs):
     tasks = {t["task_key"]: t for t in job["tasks"]}
     assert list(tasks) == ["evaluation", APPROVAL_TASK, "deployment"]
     assert tasks[APPROVAL_TASK]["max_retries"] == 0
+    assert tasks[APPROVAL_TASK]["disable_auto_optimization"] is True  # serverless auto-retry off
     assert tasks["deployment"]["depends_on"] == [{"task_key": APPROVAL_TASK}]
 
 

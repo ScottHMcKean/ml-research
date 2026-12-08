@@ -59,7 +59,7 @@ targets:
   stg:
     mode: production
     workspace:
-      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+      root_path: /Workspace/Users/${var.service_principal}/.bundle/${bundle.name}/${bundle.target}
     run_as:
       service_principal_name: ${var.service_principal}
     variables:
@@ -76,7 +76,7 @@ targets:
   prod:
     mode: production
     workspace:
-      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+      root_path: /Workspace/Users/${var.service_principal}/.bundle/${bundle.name}/${bundle.target}
     run_as:
       service_principal_name: ${var.service_principal}
     variables:

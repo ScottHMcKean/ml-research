@@ -32,6 +32,11 @@ dbutils.widgets.text("max_regression", "0.01")
 
 MODEL_NAME = dbutils.widgets.get("model_name")
 VERSION = dbutils.widgets.get("model_version")
+if not MODEL_NAME or not VERSION:
+    raise ValueError(
+        "model_name and model_version are empty. A new model version sets them. "
+        "For a manual run or a repair, pass both as job parameters."
+    )
 MIN_AUPRC = float(dbutils.widgets.get("min_auprc"))
 MAX_REGRESSION = float(dbutils.widgets.get("max_regression"))
 CATALOG, SCHEMA, _ = MODEL_NAME.split(".")

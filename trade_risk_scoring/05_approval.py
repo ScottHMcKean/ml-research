@@ -22,6 +22,11 @@ dbutils.widgets.text("model_name", "")
 dbutils.widgets.text("model_version", "")
 MODEL_NAME = dbutils.widgets.get("model_name")
 VERSION = dbutils.widgets.get("model_version")
+if not MODEL_NAME or not VERSION:
+    raise ValueError(
+        "model_name and model_version are empty. A new model version sets them. "
+        "For a manual run or a repair, pass both as job parameters."
+    )
 
 client = MlflowClient(registry_uri="databricks-uc")
 mv = client.get_model_version(MODEL_NAME, VERSION)
