@@ -1,0 +1,92 @@
+# Trade Risk Scoring: a Declarative Automation Bundle with three environments.
+#
+#   databricks bundle deploy -t dev --profile <profile> --var catalog=<catalog>
+#   databricks bundle run trade_risk_training -t dev --profile <profile> --var catalog=<catalog>
+#
+# stg and prod run as a service principal. CI/CD deploys them
+# (.github/workflows/trade_risk_scoring.yml at the repository root).
+# The optional client app has its own bundle in app/.
+bundle:
+  name: trade-risk-scoring
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Existing Unity Catalog catalog to write into.
+    default: main
+  schema:
+    description: Schema for tables, feature tables, the function, the model and monitors.
+    default: trade_risk
+  endpoint_name:
+    description: Model Serving endpoint name.
+    default: trade_risk_scorer
+  online_store:
+    description: Name of the Lakebase-backed online feature store.
+    default: trade-risk-online
+  workload_size:
+    description: Serving workload size (Small, Medium, Large).
+    default: Small
+  scale_to_zero:
+    description: Scale the endpoint to zero when idle. Use "false" in production.
+    default: "true"
+  min_auprc:
+    description: Lowest test AUPRC a challenger may have.
+    default: "0.30"
+  max_regression:
+    description: Largest AUPRC drop from the champion that is allowed.
+    default: "0.01"
+  alert_email:
+    description: Address for job failure alerts.
+    default: ${workspace.current_user.userName}
+  service_principal:
+    description: Application ID of the service principal that runs stg and prod.
+    default: ""
+  reviewers_group:
+    description: Group that can approve deployments in stg and prod.
+    default: ""
+
+targets:
+  dev:
+    default: true
+    mode: development
+    variables:
+      schema: trade_risk_dev
+      endpoint_name: trade_risk_scorer_dev
+      online_store: trade-risk-online-dev
+
+  stg:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${var.service_principal}/.bundle/${bundle.name}/${bundle.target}
+    run_as:
+      service_principal_name: ${var.service_principal}
+    variables:
+      schema: trade_risk_stg
+      endpoint_name: trade_risk_scorer_stg
+      online_store: trade-risk-online-stg
+    resources:
+      jobs:
+        trade_risk_deployment:
+          permissions:
+            - group_name: ${var.reviewers_group}
+              level: CAN_MANAGE_RUN
+
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${var.service_principal}/.bundle/${bundle.name}/${bundle.target}
+    run_as:
+      service_principal_name: ${var.service_principal}
+    variables:
+      scale_to_zero: "false"
+    resources:
+      jobs:
+        trade_risk_deployment:
+          permissions:
+            - group_name: ${var.reviewers_group}
+              level: CAN_MANAGE_RUN
+        trade_risk_batch:
+          schedule:
+            pause_status: UNPAUSED

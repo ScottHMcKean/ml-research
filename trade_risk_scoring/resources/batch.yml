@@ -1,0 +1,22 @@
+# Batch inference with the champion, then a refresh of the data quality monitors.
+# Daily. Paused in dev and stg; prod turns the schedule on.
+resources:
+  jobs:
+    trade_risk_batch:
+      name: "Trade Risk: batch inference and monitoring"
+      max_concurrent_runs: 1
+      email_notifications:
+        on_failure: ["${var.alert_email}"]
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"
+        timezone_id: UTC
+        pause_status: PAUSED
+      parameters:
+        - { name: catalog, default: "${var.catalog}" }
+        - { name: schema, default: "${var.schema}" }
+      tasks:
+        - task_key: batch_inference
+          notebook_task: { notebook_path: ../07_batch_inference.py }
+        - task_key: monitoring
+          depends_on: [{ task_key: batch_inference }]
+          notebook_task: { notebook_path: ../08_monitoring.py }

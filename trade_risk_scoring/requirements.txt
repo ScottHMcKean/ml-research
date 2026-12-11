@@ -1,0 +1,4 @@
+# Exact pins for the notebooks (installed with %pip). The serverless runtime provides
+# pandas, scikit-learn and MLflow. The model logs its own environment to MLflow.
+databricks-feature-engineering==0.18.5
+xgboost==3.4.1

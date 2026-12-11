@@ -1,0 +1,26 @@
+# Training: data, features, online store, then a new model version (the challenger).
+# The new version starts the deployment job (resources/deployment.yml).
+resources:
+  jobs:
+    trade_risk_training:
+      name: "Trade Risk: training"
+      max_concurrent_runs: 1
+      email_notifications:
+        on_failure: ["${var.alert_email}"]
+      parameters:
+        - { name: catalog, default: "${var.catalog}" }
+        - { name: schema, default: "${var.schema}" }
+        - { name: online_store, default: "${var.online_store}" }
+        - { name: deployment_job_id, default: "${resources.jobs.trade_risk_deployment.id}" }
+      tasks:
+        - task_key: data_prep
+          notebook_task: { notebook_path: ../00_data_prep.py }
+        - task_key: feature_aggregation
+          depends_on: [{ task_key: data_prep }]
+          notebook_task: { notebook_path: ../01_feature_aggregation.py }
+        - task_key: online_store
+          depends_on: [{ task_key: feature_aggregation }]
+          notebook_task: { notebook_path: ../02_online_store.py }
+        - task_key: train_register_challenger
+          depends_on: [{ task_key: online_store }]
+          notebook_task: { notebook_path: ../03_train_xgboost.py }

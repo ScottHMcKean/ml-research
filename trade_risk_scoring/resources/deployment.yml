@@ -1,0 +1,35 @@
+# MLflow 3 deployment job. Unity Catalog starts it when a new version of the model
+# is registered (03_train_xgboost links the model to this job).
+# Evaluation -> human approval -> deployment. One run at a time.
+resources:
+  jobs:
+    trade_risk_deployment:
+      name: "Trade Risk: deployment"
+      max_concurrent_runs: 1
+      email_notifications:
+        on_failure: ["${var.alert_email}"]
+      parameters:
+        - { name: model_name, default: "${var.catalog}.${var.schema}.trade_risk_xgboost" }
+        - { name: model_version, default: "" }
+      tasks:
+        - task_key: evaluation
+          notebook_task:
+            notebook_path: ../04_evaluate.py
+            base_parameters:
+              min_auprc: "${var.min_auprc}"
+              max_regression: "${var.max_regression}"
+        - task_key: Approval_Check
+          depends_on: [{ task_key: evaluation }]
+          # No retries: max_retries covers classic retries; serverless also retries
+          # failed tasks unless auto-optimization is off.
+          max_retries: 0
+          disable_auto_optimization: true
+          notebook_task: { notebook_path: ../05_approval.py }
+        - task_key: deployment
+          depends_on: [{ task_key: Approval_Check }]
+          notebook_task:
+            notebook_path: ../06_deploy.py
+            base_parameters:
+              endpoint_name: "${var.endpoint_name}"
+              workload_size: "${var.workload_size}"
+              scale_to_zero: "${var.scale_to_zero}"

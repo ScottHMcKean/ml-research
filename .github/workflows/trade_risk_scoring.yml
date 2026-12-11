@@ -1,0 +1,74 @@
+# CI/CD for trade_risk_scoring/.
+#
+#   pull request -> unit tests, bundle validate (dev)
+#   push to dev  -> deploy the dev target
+#   push to main -> deploy stg, run the training pipeline, live endpoint tests
+#   manual run   -> deploy prod (protect the "prod" environment with reviewers)
+#
+# Authentication: a service principal with OAuth (no personal tokens). Set these
+# per GitHub environment (dev, stg, prod):
+#   secrets: DATABRICKS_HOST, DATABRICKS_CLIENT_ID, DATABRICKS_CLIENT_SECRET
+#   vars:    TRADE_RISK_CATALOG, TRADE_RISK_REVIEWERS_GROUP
+# Without the secrets, the deploy jobs skip their Databricks steps.
+name: trade_risk_scoring
+
+on:
+  pull_request:
+    paths: ["trade_risk_scoring/**", ".github/workflows/trade_risk_scoring.yml"]
+  push:
+    branches: [dev, main]
+    paths: ["trade_risk_scoring/**", ".github/workflows/trade_risk_scoring.yml"]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Bundle target to deploy
+        type: choice
+        options: [prod, stg, dev]
+        default: prod
+
+defaults:
+  run:
+    working-directory: trade_risk_scoring
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+
+  deploy:
+    needs: unit-tests
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.target || (github.ref_name == 'main' && 'stg' || 'dev') }}
+    env:
+      TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || (github.ref_name == 'main' && 'stg' || 'dev') }}
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      BUNDLE_VARS: >-
+        --var catalog=${{ vars.TRADE_RISK_CATALOG }}
+        --var service_principal=${{ secrets.DATABRICKS_CLIENT_ID }}
+        --var reviewers_group=${{ vars.TRADE_RISK_REVIEWERS_GROUP }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: auth
+        run: |
+          if [ -n "$DATABRICKS_HOST" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "No Databricks secrets for $TARGET: skipped."; fi
+      - if: steps.auth.outputs.ok == 'true'
+        uses: databricks/setup-cli@main
+      - if: steps.auth.outputs.ok == 'true'
+        run: databricks bundle validate -t "$TARGET" $BUNDLE_VARS
+      - if: steps.auth.outputs.ok == 'true'
+        run: databricks bundle deploy -t "$TARGET" $BUNDLE_VARS
+      # Integration test on stg: run the full training pipeline, then call the endpoint.
+      - if: steps.auth.outputs.ok == 'true' && env.TARGET == 'stg'
+        run: databricks bundle run trade_risk_training -t stg $BUNDLE_VARS
+      - if: steps.auth.outputs.ok == 'true' && env.TARGET == 'stg'
+        run: |
+          pip install -r requirements-dev.txt
+          TRADE_RISK_LIVE=1 TRADE_RISK_ENDPOINT=trade_risk_scorer_stg pytest -q -m live
